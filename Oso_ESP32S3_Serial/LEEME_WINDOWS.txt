@@ -1,0 +1,31 @@
+=== GUIA RAPIDA PARA WINDOWS + ARDUINO IDE 2.x (ESP32-S3 N16R8) ===
+
+1. ABRIR EL PROYECTO
+   Haz doble clic en "2_ABRIR_EN_ARDUINO.bat" (o abre Oso_ESP32S3_Serial.ino).
+
+2. CONFIGURAR HERRAMIENTAS EN ARDUINO IDE
+   Conecta tu ESP32-S3 N16R8 por USB (puerto USB/UART o USB-OTG) y ajusta:
+   - Placa (Board):        ESP32S3 Dev Module
+   - USB CDC On Boot:      Disabled (si conectas al puerto UART/CH343)
+                           Enabled  (solo si conectas al puerto USB nativo/OTG)
+   - Flash Size:           16MB (128Mb)
+   - PSRAM:                OPI PSRAM
+   - Partition Scheme:     Default 4MB with spiffs (Arduino IDE usará el archivo
+                           partitions.csv de esta carpeta automáticamente)
+   - Puerto (Port):        El puerto COM de tu ESP32-S3 (ej. COM3)
+
+3. COMPILAR Y SUBIR EL FIRMWARE
+   Presiona el botón "Subir" (Upload) en Arduino IDE y espera a que termine.
+
+4. SUBIR EL MODELO A LA FLASH (SOLO UNA VEZ)
+   Cierra el Monitor Serie si está abierto y haz doble clic en:
+   "1_SUBIR_MODELO_FLASH.bat"
+   Escribe tu puerto COM (ej. COM3) y espera unos segundos a que grabe
+   model_data\oso_es_q4.bin en la dirección 0x410000.
+
+5. CHATEAR EN EL MONITOR SERIE
+   Abre el Monitor Serie en Arduino IDE:
+   - Velocidad: 115200 baudios
+   - Fin de línea: "Ambos NL & CR" o "Nueva línea"
+   Presiona el botón RESET (RST) de la placa si no ves el banner inicial.
+   Comandos disponibles: /temp 0.3  |  /info

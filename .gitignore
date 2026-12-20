@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.zip
+oso_es_general_q4 (1).gguf
+test_esp32_serial.py
+validate_bin.py
