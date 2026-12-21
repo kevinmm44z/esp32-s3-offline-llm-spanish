@@ -1,140 +1,146 @@
-# 🐻 Oso ESP32-S3: LLM en Español 100% Offline en Microcontrolador
+---
+language:
+- es
+license: apache-2.0
+tags:
+- llama
+- tinyml
+- edge-ai
+- esp32
+- gguf
+- scratchpad
+- spanish
+- small-language-model
+datasets:
+- robrenaud/multilingual_tinystories
+- mariagrandury/SpanishCasualChat
+- OpenAssistant/oasst2
+- OpenAssistant/oasst1
+---
 
-Ejecuta un modelo de lenguaje (**LLM arquitectura Llama ~7M parámetros cuantizado en `Q4_0`**) completamente **offline en español** dentro de un **ESP32-S3 N16R8** usando **Arduino IDE** y sin librerías externas.
+# Lyrion-X (8.56M) — Nano-LLM en Español para Edge AI y ESP32-S3
 
-Conversa en tiempo real por el **Monitor Serie** con streaming token por token, aceleración **dual-core** (Xtensa LX7 @ 240 MHz), gestión de memoria en **8 MB OPI PSRAM** e indicador visual con el **LED RGB integrado**.
+**Lyrion-X** es un modelo de lenguaje pequeño (*Nano-LLM*) de **8.56 millones de parámetros** basado en arquitectura `LlamaForCausalLM`, entrenado desde cero en español y cuantizado a **GGUF** (`6.70 MB` en `Q5_K_M`) para correr 100% *offline* en hardware con recursos extremos como el **ESP32-S3 (8 MB PSRAM)**, Android o PCs modestas.
+
+El objetivo del proyecto no es competir con modelos masivos de miles de millones de parámetros, sino demostrar empíricamente hasta dónde se puede llevar una red neuronal pura de `< 7 MB` combinando **razonamiento aritmético paso a paso (*Scratchpad*)**, **generación creativa no repetitiva (anti-perico)** y **conversación básica en español** sin depender de reglas fijas ni APIs externas.
 
 ---
 
-## ✨ Características principales
+## 1. Especificaciones Técnicas
 
-- **100% Offline en Español**: Tokenizador SentencePiece BPE (`vocab_size = 2048`) con soporte completo de UTF-8 (tildes, `ñ`, `¿`, `¡`) y fallback de bytes `<0xXX>`.
-- **Motor C/C++ autocontenido (`oso_engine.h` / `oso_engine.cpp`)**:
-  - Cero dependencias externas (no requiere bibliotecas de terceros).
-  - Multiplicación de matrices cuantizada entera **`Q4_0 × Q8_0`** (cuantización dinámica de activaciones a `int8` + producto punto entero).
-  - **Ejecución Dual-Core** en ESP32-S3 (`xTaskCreatePinnedToCore` en Core 0 + `loop()` en Core 1) para acelerar las proyecciones grandes.
-  - Atención Multi-Head, RoPE (Rotary Positional Embeddings), RMSNorm y SwiGLU.
-- **Memoria optimizada en PSRAM**:
-  - Pesos (`~4.05 MiB`) + KV-Cache (`float`, `seq_len = 128`) alojados en los **8 MB OPI PSRAM** mediante `ps_malloc()`, dejando **~1.72 MB de PSRAM libre** y **~345 KB de SRAM libre**.
-- **Feedback visual con LED RGB integrado (`GPIO 48` / `GPIO 38`)**:
-  - 🟢 **Verde breve**: modelo cargado correctamente en PSRAM.
-  - 🔴 **Rojo**: error de PSRAM o modelo no encontrado en Flash.
-  - 🟣 **Morado**: procesando el prompt de entrada.
-  - 🔵 **Parpadeo azul/cian**: generando cada token en tiempo real.
-- **Automatización para Windows (1 clic)**: scripts `.bat` para abrir el proyecto en Arduino IDE y subir el modelo binario a la partición Flash sin plugins adicionales.
+| Parámetro | Valor |
+| :--- | :--- |
+| **Arquitectura** | `LlamaForCausalLM` (entrenado desde cero) |
+| **Parámetros totales** | **8.56M** |
+| **Dimensión oculta (`hidden_size`)** | 288 |
+| **Ventana de contexto (`n_ctx`)** | 256 tokens |
+| **Tokenizador** | SentencePiece propio (vocabulario de **2,048 tokens** optimizado para español) |
+| **Idioma** | Español (`es`) |
+| **Ejecución** | 100% Offline (PyTorch / `llama.cpp` / GGUF) |
+| **Versión documentada** | **SFT V6.2** |
+
+### Variantes GGUF Disponibles
+
+| Archivo | Cuantización | Tamaño | Uso recomendado |
+| :--- | :--- | :---: | :--- |
+| `lyrion_x_final_f16.gguf` | `F16` | **16.38 MB** | Referencia sin pérdida / evaluación en PC |
+| `lyrion_x_final_q8_0.gguf` | `Q8_0` | **8.73 MB** | Android / PC / máxima fidelidad cuantizada |
+| `lyrion_x_final_q5_k_m.gguf` | `Q5_K_M` | **6.70 MB** | **ESP32-S3 (8 MB PSRAM)** y sistemas embebidos |
 
 ---
 
-## 📊 Rendimiento real medido en ESP32-S3 N16R8
+## 2. Metodología y Evolución del Entrenamiento (V1 → V6.2)
 
-Pruebas ejecutadas directamente en hardware real (**ESP32-S3 @ 240 MHz, 16 MB Flash, 8 MB OPI PSRAM**) a `115200` baudios:
+El desarrollo siguió un proceso iterativo documentado para resolver los tres problemas clásicos de los modelos sub-10M: **alucinación aritmética**, **efecto "perico" (memorización de plantillas fijas)** y **muletillas robóticas de asistente**.
+
+1. **Pre-entrenamiento base:** Entrenamiento causal desde cero sobre texto en español con tokenizador SentencePiece de 2,048 tokens (`lyrion_spm_pretrain_2048.model`).
+2. **SFT V1–V4 (Dominio de Aritmética Pura):** Se comprobó que una red de 8.56M falla al predecir sumas de dos dígitos de golpe, pero alcanza **precisión algorítmica** si se entrena con *Scratchpad* explícito dígito a dígito (`Unidades -> Acarreo -> Decenas -> Resultado`). En V4 alcanzó `eval_loss = 0.0027`.
+3. **SFT V5–V6.0 (Eliminación del "Modo Perico"):** Se descartaron datasets con respuestas fijas repetidas y se migró a cuentos 100% únicos (*TinyStories* en español) combinados con muestreo controlado (`temperature > 0` en modo creativo, `temperature = 0.0` en matemáticas).
+4. **SFT V6.1 (Integración de 3 Pilares):** Se incorporó conversación real en español (`OpenAssistant/oasst1`), logrando 4/4 en pruebas matemáticas y cuentos únicos, pero con sesgo hacia muletillas genéricas (*"¿En qué puedo ayudarte hoy?"*).
+5. **SFT V6.2 (Pulido Final — Versión Publicada):**
+   * Se filtraron explícitamente muletillas de asistente (*"como modelo de lenguaje"*, *"en qué puedo ayudarte"*, etc.).
+   * Se balanceó la proporción de tokens reduciendo cuentos a 2,000 ejemplos únicos para evitar que dominaran el modo conversación.
+   * Se integraron diálogos casuales (`SpanishCasualChat`) y turnos limpios de `oasst2`.
+
+---
+
+## 3. Composición del Dataset SFT V6.2 (12,007 ejemplos)
+
+Todos los ejemplos pasan por un filtro estricto de longitud real en tokens (`<= 256` tokens incluyendo prompt y `EOS`) para evitar truncamientos.
+
+| Pilar | Fuente | Ejemplos | Objetivo |
+| :--- | :--- | :---: | :--- |
+| **1. Matemáticas Scratchpad** | Generador propio (Tablas `0–12`, divisiones exactas, sumas 2 dígitos con acarreo, combinadas `a x b / c`) | **6,207** | Razonamiento paso a paso 100% neuronal |
+| **2. Cuentos Únicos** | `robrenaud/multilingual_tinystories` (filtrado ES, 110–380 chars, deduplicado) | **2,000** | Generalización narrativa sin repetir plantillas |
+| **3. Conversación Real** | `mariagrandury/SpanishCasualChat` + `OpenAssistant/oasst2` + `oasst1` (sin muletillas) | **3,800** | Diálogo fluido y variado en español |
+
+### Hiperparámetros de Entrenamiento (V6.2)
+* **Épocas:** 5 (mejor checkpoint seleccionado automáticamente en **Época 3** con `Validation Loss = 1.2535`).
+* **Batch size:** 32 | **Learning Rate:** `5e-4` (scheduler `cosine`, `warmup_steps = 60`).
+* **Regularización:** `weight_decay = 0.02`, `max_grad_norm = 1.0`, `FP16`.
+
+---
+
+## 4. Benchmarks Oficiales y Reproducibles
+
+Evaluación ejecutada sobre el modelo final **Lyrion-X V6.2 (8.56M)** en GPU CUDA (FP16) y validación comparativa en CPU sobre los 3 archivos `.gguf`.
+
+### A. Calidad de Lenguaje (Wikipedia ES Holdout — texto no visto)
+| Métrica | Resultado | Nota |
+| :--- | :---: | :--- |
+| **Token Perplexity** (`vocab=2048`) | **22.08** | Medido sobre artículos de Wikipedia en español |
+| **Bits-Per-Byte (BPB)** | **1.751** | Menor es mejor (independiente del vocabulario) |
+| **Byte Perplexity (`byte_ppl`)** | **3.366** | Comparable con modelos del *Tiny-ML Leaderboard* |
+
+### B. Precisión Matemática (120 problemas aleatorios, 100% Red Neuronal, `temp=0.0`)
+| Categoría | Exact Match | Observación |
+| :--- | :---: | :--- |
+| **Sumas de 2 dígitos (con acarreo)** | **100.0%** (40/40) | Demuestra aprendizaje real del algoritmo vía *Scratchpad* |
+| **Tablas 0–12 (suma/multiplicación)** | **65.0%** | Memoria directa sin *Scratchpad* |
+| **Combinadas (`a x b / c`)** | **57.5%** | Sensible a errores de tabla en el Paso 1 |
+| **PROMEDIO GLOBAL MATH** | **74.2%** | Sin calculadora ni *tool-calling* externo |
+
+### C. Índice Anti-Perico (10 ejecuciones idénticas del mismo prompt, `temp=0.6`)
+| Modo | Respuestas Únicas | Diversidad (`Distinct-2`) |
+| :--- | :---: | :--- |
+| **Cuentos** (`"cuentame un cuento corto"`) | **100.0%** | **71.6%** |
+| **Chat** (`"hola, hoy tuve un día muy pesado"`) | **100.0%** | **89.4%** |
+
+### D. Velocidad y Latencia
+* **PyTorch CUDA (FP16):** `42.3 tokens/seg`.
+* **GGUF en CPU (`llama-cpp-python`):**
+  * `Q5_K_M` (6.70 MB): `161 ms – 528 ms` por respuesta completa.
+  * `Q8_0` (8.73 MB): `213 ms – 645 ms` por respuesta completa.
+
+---
+
+## 5. Formato de Prompt y Uso Recomendado
+
+El modelo fue entrenado con el siguiente formato exacto (con `BOS = 2` y `EOS = 3`):
 
 ```text
---- INFO DEL SISTEMA ---
-PSRAM total: 8.00 MB | PSRAM libre: 1.72 MB | SRAM libre: 345 KB
-Parámetros: max_tokens=96 | temp=0.45 | top_p=0.90 | repeat_penalty=1.15
-Modelo: dim=256, hidden=704, layers=8, heads=4, seq=128, vocab=2048
-------------------------
-
-Tú: Hola
-Oso: No tengas miedo, estoy aquí contigo cuidándote.
-[Velocidad: 2.49 tok/s | Tiempo: 4.0s | PSRAM libre: 1.72 MB]
-
-Tú: ¿Qué es el color azul?
-Oso: El color azul es como el cielo despejado y el agua del mar.
-[Velocidad: 2.52 tok/s | Tiempo: 7.5s | PSRAM libre: 1.72 MB]
+Tú: {mensaje del usuario}
+Lyrion:
 ```
 
 ---
 
-## 📥 Descarga del modelo (`.gguf` y `.bin`)
+## 6. Implementación en ESP32-S3 N16R8 (`Oso_ESP32S3_Serial`)
 
-- **Modelo original cuantizado (`.gguf`)**: [Descargar `oso_es_general_q4.gguf` (4.07 MiB)](https://github.com/kevinmm44z/oso-esp32s3-llm-espanol/raw/main/oso_es_general_q4.gguf) — Llama ~7M parámetros en español, `Q4_0`, listo para usar en PC/llama.cpp o reconvertir.
-- **Modelo listo para ESP32-S3 (`.bin`)**: incluido ya convertido en [`Oso_ESP32S3_Serial/model_data/oso_es_q4.bin`](https://github.com/kevinmm44z/oso-esp32s3-llm-espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin) (`4.05 MiB`) para flashear directo en `0x410000`.
+Este repositorio incluye también el firmware completo y autocontenido en **C/C++ para Arduino IDE** (`Oso_ESP32S3_Serial/`) para ejecutar modelos Llama `Q4_0` en español 100% offline sobre un **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) con aceleración dual-core y Monitor Serie a `115200` baudios.
 
----
+### Descarga de archivos incluidos en el repo
+- **Modelo `.gguf` (`oso_es_general_q4.gguf`, 4.07 MiB)**: [Descargar `.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
+- **Modelo `.bin` listo para Flash ESP32-S3 (`oso_es_q4.bin`, 4.05 MiB)**: [Descargar `.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
 
-## 🛠️ Hardware requerido
+### Ajustes obligatorios en Arduino IDE (`Herramientas`)
+- **Placa (Board):** `ESP32S3 Dev Module`
+- **Flash Size:** `16MB (128Mb)` *(obligatorio; si se deja en 4MB dará `load partition table error!`)*
+- **Flash Mode:** `DIO 80MHz` *(recomendado en N16R8; `QIO` puede provocar reinicios en algunos módulos)*
+- **PSRAM:** `OPI PSRAM` *(obligatorio para los 8 MB OPI PSRAM)*
+- **Partition Scheme:** `Default 4MB with spiffs` *(Arduino IDE usa automáticamente `partitions.csv` local)*
+- **USB CDC On Boot:** `Disabled` (si conectas al puerto **UART**) o `Enabled` (puerto **USB nativo / OTG**)
+- **Monitor Serie:** `115200` baudios (`Ambos NL & CR` o `Nueva línea`)
 
-- **Placa**: ESP32-S3 N16R8 (Dual-core Xtensa LX7 @ 240 MHz, **16 MB Flash**, **8 MB OPI PSRAM**).
-- **Conexión**: Cable USB conectado a la PC (solo requiere Monitor Serie a `115200` baudios; no necesita pantalla, micrófono ni bocina).
-
----
-
-## 📁 Estructura del proyecto
-
-```text
-├── README.md
-├── oso_es_general_q4.gguf           # Modelo original en español (Llama ~7M Q4_0, 4.07 MiB)
-├── convert_gguf.py                  # Conversor Python (sin dependencias) de GGUF Q4_0 -> oso_es_q4.bin
-├── inspect_gguf.py                  # Inspector de metadatos y tensores GGUF
-└── Oso_ESP32S3_Serial/
-    ├── Oso_ESP32S3_Serial.ino       # Sketch principal (Arduino IDE / ESP32 Core 3.x+)
-    ├── oso_engine.h                 # Cabecera del motor de inferencia y formato OSOB
-    ├── oso_engine.cpp               # Motor Llama Q4_0xQ8_0 + SentencePiece BPE + Dual-Core
-    ├── partitions.csv               # Tabla de particiones (16 MB Flash, partición 'model' de 8 MB en 0x410000)
-    ├── 1_SUBIR_MODELO_FLASH.bat     # Script Windows para grabar el modelo en Flash con esptool
-    ├── 2_ABRIR_EN_ARDUINO.bat       # Script Windows para abrir el proyecto en Arduino IDE
-    ├── LEEME_WINDOWS.txt            # Guía rápida de 5 pasos para Windows
-    └── model_data/
-        └── oso_es_q4.bin            # Modelo preconvertido listo para flashear (4.05 MiB)
-```
-
----
-
-## 🚀 Instalación y uso (Windows + Arduino IDE 2.x)
-
-1. **Abrir el proyecto**:
-   Haz doble clic en `Oso_ESP32S3_Serial/2_ABRIR_EN_ARDUINO.bat` (o abre `Oso_ESP32S3_Serial.ino`).
-2. **Configurar el menú `Herramientas` en Arduino IDE**:
-   - **Placa (Board)**: `ESP32S3 Dev Module`
-   - **USB CDC On Boot**:
-     - `Disabled` si conectas el cable al puerto **UART** (CH343/CP210x).
-     - `Enabled` solo si conectas el cable al puerto **USB nativo / OTG**.
-   - **Flash Mode**: `DIO 80MHz` *(recomendado en placas ESP32-S3 N16R8 con CH343; `QIO 80MHz` puede fallar al arrancar en algunos módulos)*
-   - **Flash Size**: `16MB (128Mb)` *(obligatorio; si lo dejas en 4MB dará `load partition table error!`)*
-   - **PSRAM**: `OPI PSRAM` *(obligatorio; en N16R8 los 8 MB de PSRAM son OPI, NO uses `Disabled` ni `QSPI`)*
-   - **Partition Scheme**: `Default 4MB with spiffs` (Arduino IDE 2.x detecta y usa automáticamente el archivo `partitions.csv` de la carpeta del sketch).
-   - **Puerto (Port)**: el puerto COM de tu placa (ej. `COM3`).
-3. **Compilar y subir el firmware**:
-   Presiona **Subir (Upload)** en Arduino IDE.
-4. **Subir el modelo a la Flash (una sola vez)**:
-   Cierra el Monitor Serie si está abierto y ejecuta `Oso_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat`. Ingresa tu puerto COM (ej. `COM3`) para grabar `model_data/oso_es_q4.bin` en la dirección `0x410000`.
-5. **Chatear**:
-   Abre el **Monitor Serie** a **`115200` baudios** con fin de línea **`Ambos NL & CR`** o **`Nueva línea`**.
-   - Comandos disponibles:
-     - `/temp 0.3` — Cambia la temperatura de muestreo (`0.0` a `2.0`).
-     - `/info` — Muestra memoria PSRAM/SRAM libre, arquitectura del modelo y parámetros activos.
-
----
-
-## 🩺 Solución de problemas frecuentes (Arduino IDE + ESP32-S3)
-
-### 1. Bucle de reinicios (`load partition table error!`)
-Si la placa se reinicia sin parar y en el Monitor Serie (`115200` baudios) ves:
-```text
-E (30) flash_parts: partition 3 invalid - offset 0x210000 size 0x200000 exceeds flash chip size 0x400000
-E (30) boot: Failed to verify partition table
-E (31) boot: load partition table error!
-```
-- **Causa:** El *bootloader* quedó configurado para **4 MB (`0x400000`)** o `Flash Mode` está en `QIO` en una placa que requiere `DIO`.
-- **Solución:** En **Herramientas**, pon **Flash Size: `16MB (128Mb)`** y **Flash Mode: `DIO 80MHz`**, cierra el Monitor Serie y vuelve a darle a **Subir (Upload)**.
-
-### 2. `[ERROR] No se detectó PSRAM suficiente (se requieren 8 MB OPI PSRAM)`
-- **Causa:** **PSRAM** quedó en `Disabled` (por defecto) o `QSPI PSRAM`.
-- **Solución:** Cambia **Herramientas → PSRAM → `OPI PSRAM`**, cierra el Monitor Serie y vuelve a subir.
-
-### 3. Error `Acceso denegado` en el puerto COM al subir o usar `1_SUBIR_MODELO_FLASH.bat`
-- **Solución:** Cierra la pestaña del **Monitor Serie** antes de subir el sketch o de ejecutar `1_SUBIR_MODELO_FLASH.bat`.
-
----
-
-## 🔧 Convertir tu propio modelo GGUF (`Q4_0`)
-
-Si tienes otro modelo arquitectura Llama cuantizado en `Q4_0` con normas `F32` y tokenizador SentencePiece BPE:
-
-```bash
-python3 inspect_gguf.py tu_modelo.gguf
-python3 convert_gguf.py tu_modelo.gguf Oso_ESP32S3_Serial/model_data/oso_es_q4.bin
-```
-*(No requiere instalar `gguf` ni `numpy`; funciona con Python 3 estándar).*
+### Flasheo del modelo en Flash (`0x410000`)
+En Windows, cierra el Monitor Serie y ejecuta `Oso_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat` para grabar `model_data/oso_es_q4.bin` en la partición `model` (`0x410000`).
