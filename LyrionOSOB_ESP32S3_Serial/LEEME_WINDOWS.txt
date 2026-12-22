@@ -1,7 +1,7 @@
-=== GUIA RAPIDA PARA WINDOWS + ARDUINO IDE 2.x (ESP32-S3 N16R8) ===
+=== GUIA RAPIDA - LYRION-OSOB (7M) - WINDOWS + ARDUINO IDE 2.x (ESP32-S3 N16R8) ===
 
 1. ABRIR EL PROYECTO
-   Haz doble clic en "2_ABRIR_EN_ARDUINO.bat" (o abre Oso_ESP32S3_Serial.ino).
+   Haz doble clic en "2_ABRIR_EN_ARDUINO.bat" (o abre LyrionOSOB_ESP32S3_Serial.ino).
 
 2. CONFIGURAR HERRAMIENTAS EN ARDUINO IDE
    Conecta tu ESP32-S3 N16R8 por USB (puerto USB/UART o USB-OTG) y ajusta:
@@ -21,7 +21,7 @@
    Cierra el Monitor Serie si está abierto y haz doble clic en:
    "1_SUBIR_MODELO_FLASH.bat"
    Escribe tu puerto COM (ej. COM3) y espera unos segundos a que grabe
-   model_data\oso_es_q4.bin en la dirección 0x410000.
+   model_data\lyrion_osob_7m_q4.bin en la dirección 0x410000.
 
 5. CHATEAR EN EL MONITOR SERIE
    Abre el Monitor Serie en Arduino IDE:

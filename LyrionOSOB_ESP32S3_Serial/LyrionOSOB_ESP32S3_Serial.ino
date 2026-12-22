@@ -1,6 +1,7 @@
 /*
- * Oso_ESP32S3_Serial.ino
- * Motor de inferencia offline para modelo Oso (Llama 7M Q4_0, Español) en ESP32-S3 N16R8.
+ * LyrionOSOB_ESP32S3_Serial.ino
+ * Motor de inferencia offline para Lyrion-OSOB (7M, Llama Q4_0, Espanol) en ESP32-S3 N16R8.
+ * Familia Lyrion: Lyrion-X (8.56M) y Lyrion-OSOB (7M).
  *
  * Ajustes en Arduino IDE 2.x (Herramientas):
  *   - Placa: ESP32S3 Dev Module
@@ -86,7 +87,7 @@ static bool load_model_from_flash() {
     if (hdr.magic != OSO_MAGIC || hdr.version != OSO_VERSION ||
         hdr.total_size == 0 || hdr.total_size > part->size) {
         Serial.println("\n[ERROR] No hay un modelo válido grabado en la partición 'model' (offset 0x410000).");
-        Serial.println("Ejecuta primero el script 1_SUBIR_MODELO_FLASH.bat en Windows para grabar oso_es_q4.bin.");
+        Serial.println("Ejecuta primero el script 1_SUBIR_MODELO_FLASH.bat en Windows para grabar lyrion_osob_7m_q4.bin.");
         return false;
     }
 
@@ -181,7 +182,7 @@ void setup() {
     delay(300);
 
     Serial.println();
-    Serial.println("=== OSO IA OFFLINE (ESP32-S3) ===");
+    Serial.println("=== LYRION-OSOB (7M) IA OFFLINE (ESP32-S3) ===");
 
     g_model_ready = load_model_from_flash();
     if (!g_model_ready) {

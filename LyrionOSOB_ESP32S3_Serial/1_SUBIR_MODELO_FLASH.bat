@@ -3,10 +3,10 @@ setlocal enabledelayedexpansion
 chcp 65001 >nul
 
 echo ==================================================
-echo   SUBIR MODELO OSO (oso_es_q4.bin) A ESP32-S3
+echo   SUBIR MODELO LYRION-OSOB (lyrion_osob_7m_q4.bin) A ESP32-S3
 echo ==================================================
 echo.
-set "MODEL_FILE=%~dp0model_data\oso_es_q4.bin"
+set "MODEL_FILE=%~dp0model_data\lyrion_osob_7m_q4.bin"
 if not exist "%MODEL_FILE%" (
     echo [ERROR] No se encontro el archivo del modelo:
     echo   %MODEL_FILE%
@@ -31,7 +31,7 @@ if "%ESPTOOL%"=="" (
 )
 
 echo.
-echo Grabando oso_es_q4.bin en %COM_PORT% (offset 0x410000)...
+echo Grabando lyrion_osob_7m_q4.bin en %COM_PORT% (offset 0x410000)...
 echo Nota: Cierra el Monitor Serie de Arduino IDE antes de continuar.
 echo.
 
@@ -57,6 +57,6 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [OK] oso_es_q4.bin grabado en 0x410000.
+echo [OK] lyrion_osob_7m_q4.bin grabado en 0x410000.
 echo Abre el Monitor Serie en Arduino IDE a 115200 baudios.
 pause

@@ -3,7 +3,7 @@
 
 Zero external dependencies (pure Python 3).
 Supports:
-  - Q4_0 tensors (copied directly, e.g. oso_es_general_q4.gguf)
+  - Q4_0 tensors (copied directly, e.g. lyrion_osob_7m_q4_0.gguf)
   - F16 tensors (quantized to Q4_0 on the fly, e.g. lyrion_x_final_f16.gguf)
   - Tied embeddings (if output.weight is absent, reuses token_embd.weight)
 """
@@ -244,6 +244,6 @@ def convert(src_path: Path, dst_path: Path):
 
 
 if __name__ == "__main__":
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("oso_es_general_q4.gguf")
-    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("Oso_ESP32S3_Serial/model_data/oso_es_q4.bin")
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("lyrion_osob_7m_q4_0.gguf")
+    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("LyrionOSOB_ESP32S3_Serial/model_data/lyrion_osob_7m_q4.bin")
     convert(src, dst)
