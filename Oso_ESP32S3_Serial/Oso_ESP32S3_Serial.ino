@@ -21,9 +21,10 @@ static float g_temperature    = 0.45f;
 static float g_top_p          = 0.9f;
 static float g_repeat_penalty = 1.15f;
 
-static OsoModel g_model;
-static bool     g_model_ready = false;
-static bool     g_led_state   = false;
+static OsoModel    g_model;
+static bool        g_model_ready    = false;
+static bool        g_led_state      = false;
+static const char* g_assistant_tag  = "Oso:";
 
 // Pines comunes del LED RGB integrado (WS2812) en placas ESP32-S3 N16R8:
 // GPIO 48 (DevKitC-1 v1.0 / clones) y GPIO 38 (DevKitC-1 v1.1).
@@ -35,6 +36,16 @@ static void set_rgb_led(uint8_t r, uint8_t g, uint8_t b) {
         rgbLedWrite(RGB_BUILTIN, r, g, b);
     }
 #endif
+}
+
+static void detect_assistant_tag() {
+    g_assistant_tag = "Oso:";
+    for (uint32_t i = 0; i < g_model.cfg.vocab_size; i++) {
+        if (g_model.vocab[i].type == 4 && strcmp(g_model.vocab[i].text, "Lyrion:") == 0) {
+            g_assistant_tag = "Lyrion:";
+            return;
+        }
+    }
 }
 
 static void print_memory_info() {
@@ -112,10 +123,13 @@ static bool load_model_from_flash() {
         return false;
     }
 
-    Serial.printf("Modelo cargado correctamente desde Flash (%u capas, dim=%u, vocab=%u).\n",
+    detect_assistant_tag();
+
+    Serial.printf("Modelo cargado correctamente desde Flash (%u capas, dim=%u, vocab=%u, tag=%s).\n",
                   (unsigned)g_model.cfg.n_layers,
                   (unsigned)g_model.cfg.dim,
-                  (unsigned)g_model.cfg.vocab_size);
+                  (unsigned)g_model.cfg.vocab_size,
+                  g_assistant_tag);
     Serial.printf("PSRAM libre después de cargar modelo: %.2f MB\n",
                   ESP.getFreePsram() / (1024.0f * 1024.0f));
     return true;
@@ -210,9 +224,10 @@ void loop() {
 
     Serial.print("Tú: ");
     Serial.println(line);
-    Serial.print("Oso: ");
+    Serial.print(g_assistant_tag);
+    Serial.print(" ");
 
-    String prompt = "Tú: " + line + "\nOso:";
+    String prompt = "Tú: " + line + "\n" + String(g_assistant_tag);
 
     OsoGenParams params;
     params.max_tokens     = g_max_tokens;

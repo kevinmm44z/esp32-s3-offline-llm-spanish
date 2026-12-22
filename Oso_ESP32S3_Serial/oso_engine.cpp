@@ -304,7 +304,12 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
         }
     }
 
-    // 2. Map weight pointers directly inside raw_blob
+    // 2. Map weight pointers (copy F32 norms into an aligned buffer for Xtensa)
+    size_t norm_total_floats = (size_t)(2 * L + 1) * D;
+    m->norm_weights_buf = (float*)oso_alloc(norm_total_floats * sizeof(float));
+    if (!m->norm_weights_buf) return false;
+    size_t norm_cursor = 0;
+
     auto take_q4 = [&](size_t elems) -> OsoBlockQ4_0* {
         size_t nb = (elems / 32) * sizeof(OsoBlockQ4_0);
         if (ptr + nb > end) return nullptr;
@@ -315,9 +320,11 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
     auto take_f32 = [&](size_t elems) -> float* {
         size_t nb = elems * sizeof(float);
         if (ptr + nb > end) return nullptr;
-        float* p = (float*)ptr;
+        float* dst = m->norm_weights_buf + norm_cursor;
+        memcpy(dst, ptr, nb);
+        norm_cursor += elems;
         ptr += nb;
-        return p;
+        return dst;
     };
 
     m->token_embd    = take_q4((size_t)V * D);
@@ -388,6 +395,7 @@ void oso_destroy(OsoModel* m) {
     if (!m) return;
     oso_free(m->vocab);
     oso_free(m->vocab_strings);
+    oso_free(m->norm_weights_buf);
     oso_free(m->layers);
     oso_free(m->x);
     oso_free(m->xb);
@@ -548,24 +556,18 @@ static int vocab_lookup(const OsoModel* m, const char* str, size_t len) {
     return -1;
 }
 
-int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens, int max_tokens) {
-    if (!m || !text || !out_tokens || max_tokens <= 0) return 0;
-
-    int n = 0;
-    if (add_bos) {
-        out_tokens[n++] = (int)m->cfg.bos_id;
-    }
-    if (text[0] == '\0') return n;
+static int oso_encode_segment(const OsoModel* m, const char* text, size_t in_len,
+                              int* out_tokens, int max_tokens) {
+    if (in_len == 0 || max_tokens <= 0) return 0;
 
     // Preprocess: prepend ▁ if add_space_prefix, and replace ' ' with ▁ (\xE2\x96\x81)
-    size_t in_len = strlen(text);
     size_t buf_cap = in_len * 3 + 8;
     char* norm = (char*)malloc(buf_cap);
-    if (!norm) return n;
+    if (!norm) return 0;
 
     size_t p = 0;
     bool add_prefix = (m->cfg.flags & 1u) != 0;
-    if (add_prefix && text[0] != ' ') {
+    if (add_prefix && text[0] != ' ' && text[0] != '\n') {
         norm[p++] = '\xE2';
         norm[p++] = '\x96';
         norm[p++] = '\x81';
@@ -583,7 +585,7 @@ int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens
 
     // Split into initial UTF-8 codepoint tokens (or byte fallback)
     int* work = (int*)malloc((p + 4) * sizeof(int));
-    if (!work) { free(norm); return n; }
+    if (!work) { free(norm); return 0; }
     int nw = 0;
 
     size_t idx = 0;
@@ -619,7 +621,7 @@ int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens
         for (int i = 0; i < nw - 1; i++) {
             const OsoToken* t1 = &m->vocab[work[i]];
             const OsoToken* t2 = &m->vocab[work[i + 1]];
-            if (t1->type == 3 || t2->type == 3) continue; // don't merge control tokens
+            if (t1->type == 3 || t2->type == 3 || t1->type == 4 || t2->type == 4) continue;
             size_t mlen = (size_t)t1->len + (size_t)t2->len;
             if (mlen >= sizeof(merge_buf)) continue;
             memcpy(merge_buf, t1->text, t1->len);
@@ -640,10 +642,55 @@ int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens
         nw--;
     }
 
+    int n = 0;
     for (int i = 0; i < nw && n < max_tokens; i++) {
         out_tokens[n++] = work[i];
     }
     free(work);
+    return n;
+}
+
+int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens, int max_tokens) {
+    if (!m || !text || !out_tokens || max_tokens <= 0) return 0;
+
+    int n = 0;
+    if (add_bos) {
+        out_tokens[n++] = (int)m->cfg.bos_id;
+    }
+    if (text[0] == '\0') return n;
+
+    size_t in_len = strlen(text);
+    size_t seg_start = 0;
+    size_t i = 0;
+    while (i < in_len && n < max_tokens) {
+        // Check for user-defined special tokens (type == 4, e.g. "Tú:", "Lyrion:")
+        int best_sp = -1;
+        size_t best_sp_len = 0;
+        for (uint32_t tid = 0; tid < m->cfg.vocab_size; tid++) {
+            if (m->vocab[tid].type != 4 || m->vocab[tid].len == 0) continue;
+            size_t tlen = m->vocab[tid].len;
+            if (i + tlen <= in_len && tlen > best_sp_len &&
+                memcmp(text + i, m->vocab[tid].text, tlen) == 0) {
+                best_sp = (int)tid;
+                best_sp_len = tlen;
+            }
+        }
+        if (best_sp >= 0) {
+            if (i > seg_start) {
+                n += oso_encode_segment(m, text + seg_start, i - seg_start,
+                                        out_tokens + n, max_tokens - n);
+            }
+            if (n < max_tokens) out_tokens[n++] = best_sp;
+            i += best_sp_len;
+            seg_start = i;
+        } else {
+            i++;
+        }
+    }
+    if (seg_start < in_len && n < max_tokens) {
+        n += oso_encode_segment(m, text + seg_start, in_len - seg_start,
+                                out_tokens + n, max_tokens - n);
+    }
     return n;
 }
 

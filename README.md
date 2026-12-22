@@ -125,13 +125,35 @@ Lyrion:
 
 ---
 
-## 6. Implementación en ESP32-S3 N16R8 (`Oso_ESP32S3_Serial`)
+## 6. Implementación en ESP32-S3 N16R8 (2 sketches listos para Arduino IDE)
 
-Este repositorio incluye también el firmware completo y autocontenido en **C/C++ para Arduino IDE** (`Oso_ESP32S3_Serial/`) para ejecutar modelos Llama `Q4_0` en español 100% offline sobre un **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) con aceleración dual-core y Monitor Serie a `115200` baudios.
+El repositorio incluye **dos carpetas autocontenidas** listas para abrir con doble clic en Arduino IDE:
+
+| Carpeta / Sketch | Rol | Modelo Flash (`0x410000`) | Tamaño `.bin` | PSRAM libre aprox. |
+| :--- | :--- | :--- | :---: | :---: |
+| **`LyrionX_ESP32S3_Serial/`** ⭐ *(Por defecto)* | **Modelo general en español** (chat, cuentos y matemáticas *Scratchpad*) | `model_data/lyrion_x_q4.bin` | **4.94 MiB** | ~1.43 MiB |
+| **`Oso_ESP32S3_Serial/`** *(Complemento)* | **Modelo especializado** (conversación cálida y directa en español) | `model_data/oso_es_q4.bin` | **4.05 MiB** | ~1.72 MiB |
 
 ### Descarga de archivos incluidos en el repo
-- **Modelo `.gguf` (`oso_es_general_q4.gguf`, 4.07 MiB)**: [Descargar `.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
-- **Modelo `.bin` listo para Flash ESP32-S3 (`oso_es_q4.bin`, 4.05 MiB)**: [Descargar `.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
+- **Lyrion-X `Q4_0` `.bin` para ESP32-S3 (`4.94 MiB`)**: [`LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
+- **Oso `.gguf` original (`4.07 MiB`)**: [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
+- **Oso `.bin` para ESP32-S3 (`4.05 MiB`)**: [`Oso_ESP32S3_Serial/model_data/oso_es_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
+
+### Compatibilidad con los 8 MB de OPI PSRAM del ESP32-S3 N16R8
+
+| Modelo / Variante | Formato | Tamaño archivo | KV-Cache (`float32`) | PSRAM estimada total | ¿Cabe en 8 MB PSRAM? |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`oso_es_q4.bin`** (Oso ~7M) | `OSOB` (`Q4_0`) | **4.05 MiB** | ~2.23 MiB (con buffers) | **~6.28 MiB** | ✅ **Sí** (~1.72 MiB libres) |
+| **`lyrion_x_q4.bin`** (Lyrion-X 8.56M) | `OSOB` (`Q4_0`) | **4.94 MiB** | 1.50 MiB (`seq=256`, GQA 6/2) | **~6.57 MiB** | ✅ **Sí** (~1.43 MiB libres) |
+| `lyrion_x_final_q5_k_m.gguf` | `GGUF` (`Q5_1`/`Q8_0`) | 6.70 MiB | 1.50 MiB | ~8.20+ MiB | ❌ **No** (excede 8 MB con KV-Cache) |
+| `lyrion_x_final_q8_0.gguf` | `GGUF` (`Q8_0`) | 8.73 MiB | 1.50 MiB | ~10.23+ MiB | ❌ **No** |
+| `lyrion_x_final_f16.gguf` | `GGUF` (`F16`) | 16.38 MiB | 1.50 MiB | ~17.88+ MiB | ❌ **No** |
+
+> **Nota sobre Lyrion-X `Q4_0`:** `convert_gguf.py` cuantiza automáticamente `lyrion_x_final_f16.gguf` a `Q4_0` (formato plano `OSOB` compatible con `oso_engine.cpp`), y el motor detecta automáticamente los tokens especiales `type == 4` (`Tú:`, `Lyrion:`) y el nombre del asistente (`Lyrion:` vs `Oso:`).
+>
+> **Validación de `lyrion_x_q4.bin` en PC (`validate_bin.py`):**
+> - `Tú: hola` → `Lyrion: Hola, ¿Cómo estás?`
+> - `Tú: 23 + 48` (`temp=0.0`) → `Lyrion: Unidades: 3+8=11 (queda 1, llevo 1). Decenas: 2+4+1=7. Resultado: ...` *(razonamiento Scratchpad preservado tras cuantizar a `Q4_0`)*
 
 ### Ajustes obligatorios en Arduino IDE (`Herramientas`)
 - **Placa (Board):** `ESP32S3 Dev Module`
@@ -143,4 +165,66 @@ Este repositorio incluye también el firmware completo y autocontenido en **C/C+
 - **Monitor Serie:** `115200` baudios (`Ambos NL & CR` o `Nueva línea`)
 
 ### Flasheo del modelo en Flash (`0x410000`)
-En Windows, cierra el Monitor Serie y ejecuta `Oso_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat` para grabar `model_data/oso_es_q4.bin` en la partición `model` (`0x410000`).
+
+Cada carpeta trae su propio script **`1_SUBIR_MODELO_FLASH.bat`** y su propio **`.ino`** (`2_ABRIR_EN_ARDUINO.bat`):
+
+#### Usar **Lyrion-X** *(Por defecto — modelo general)*
+1. Abre **`LyrionX_ESP32S3_Serial/LyrionX_ESP32S3_Serial.ino`** (o doble clic en `2_ABRIR_EN_ARDUINO.bat`) y presiona **Subir**.
+2. Cierra el Monitor Serie y ejecuta **`LyrionX_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat`** (graba `lyrion_x_q4.bin` en `0x410000`).
+3. Abre el **Monitor Serie** a **`115200` baudios** (`Ambos NL & CR` o `Nueva línea`).
+
+#### Usar **Oso** *(Complemento especializado)*
+1. Abre **`Oso_ESP32S3_Serial/Oso_ESP32S3_Serial.ino`** (o doble clic en `2_ABRIR_EN_ARDUINO.bat`) y presiona **Subir**.
+2. Cierra el Monitor Serie y ejecuta **`Oso_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat`** (graba `oso_es_q4.bin` en `0x410000`).
+3. Abre el **Monitor Serie** a **`115200` baudios** (`Ambos NL & CR` o `Nueva línea`).
+
+#### Comando directo en macOS / Linux (`esptool`)
+```bash
+# Lyrion-X (por defecto)
+esptool --chip esp32s3 --port /dev/cu.usbmodemXXXX --baud 921600 \
+  write-flash -z 0x410000 LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin
+
+# Oso (complemento especializado)
+esptool --chip esp32s3 --port /dev/cu.usbmodemXXXX --baud 921600 \
+  write-flash -z 0x410000 Oso_ESP32S3_Serial/model_data/oso_es_q4.bin
+```
+
+> **Tip para pruebas matemáticas en Lyrion-X:** en el Monitor Serie envía `/temp 0.0` antes de preguntar una suma (ej. `23 + 48`) para obtener el *Scratchpad* determinista; para chat/cuentos usa `/temp 0.45` o `/temp 0.6`.
+
+---
+
+## 📸 Guía visual paso a paso en Arduino IDE
+
+### Paso 1: Abrir el archivo `.ino` (doble clic)
+![Abrir el archivo .ino](docs/images/01_abrir_archivo.png)
+
+### Paso 2: Revisar que estén todos los archivos antes de compilar
+Verifica que el `.ino`, `oso_engine.cpp`, `oso_engine.h`, `partitions.csv` y `model_data/` estén en la misma carpeta:
+![Archivos antes de compilar](docs/images/02_archivos_antes_de_compilar.png)
+
+### Paso 3: Ubicar el menú **Herramientas** en Arduino IDE
+![Ubicar botón Herramientas](docs/images/03_ubicar_herramientas.png)
+
+### Paso 4: Comparar la configuración por defecto vs. la correcta para ESP32-S3 N16R8
+Por defecto, Arduino IDE suele dejar **`Flash Size: 4MB`** y **`PSRAM: Disabled`** (eso causa errores):
+![Herramientas por defecto](docs/images/04_herramientas_por_defecto.png)
+
+### Paso 5: Aplicar la configuración exacta (`16MB`, `DIO 80MHz`, `OPI PSRAM`)
+Deja las opciones exactamente así (**`USB CDC On Boot: Disabled`** si usas el puerto UART, **`Flash Mode: DIO 80MHz`**, **`Flash Size: 16MB (128Mb)`**, **`PSRAM: OPI PSRAM`**):
+![Herramientas configuradas](docs/images/05_herramientas_configuradas.png)
+
+### Paso 6: Cerrar el Monitor Serie antes de subir
+Si el Monitor Serie está abierto, bloqueará el puerto COM/serial:
+![Cerrar Monitor Serie](docs/images/06_cerrar_monitor_serie.png)
+
+### Paso 7: Compilar y subir el firmware
+Presiona el botón de **Subir (Upload)** y espera a que termine sin errores:
+![Compilando y subiendo](docs/images/07_compilando_y_subiendo.png)
+
+### Paso 8: Abrir el Monitor Serie (`115200` baudios)
+![Ubicar botón Monitor Serie](docs/images/08_ubicar_monitor_serie.png)
+
+### Paso 9: Escribir tu pregunta y chatear offline
+![Dónde escribir en el Monitor Serie](docs/images/09_escribir_en_monitor_serie.png)
+
+*(Próximamente: foto de la placa física **ESP32-S3 N16R8** con el LED RGB parpadeando).*

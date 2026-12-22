@@ -1,0 +1,15 @@
+=== LYRION-X (MODELO POR DEFECTO - USO GENERAL EN ESPANOL) ===
+
+1. Haz doble clic en "2_ABRIR_EN_ARDUINO.bat" (o abre LyrionX_ESP32S3_Serial.ino).
+2. Ajustes en Arduino IDE -> Herramientas:
+   - Placa (Board):        ESP32S3 Dev Module
+   - USB CDC On Boot:      Disabled (puerto UART) / Enabled (puerto USB nativo OTG)
+   - Flash Mode:           DIO 80MHz
+   - Flash Size:           16MB (128Mb)
+   - PSRAM:                OPI PSRAM
+   - Partition Scheme:     Default 4MB with spiffs (usa partitions.csv local)
+3. Presiona Subir (Upload) en Arduino IDE.
+4. Cierra el Monitor Serie y ejecuta "1_SUBIR_MODELO_FLASH.bat" para grabar
+   model_data\lyrion_x_q4.bin en 0x410000.
+5. Abre el Monitor Serie a 115200 baudios ("Ambos NL & CR" o "Nueva línea").
+   Comandos: /temp 0.0 (matemáticas Scratchpad) | /temp 0.45 (chat) | /info

@@ -73,8 +73,9 @@ typedef struct {
     char*     vocab_strings;
     int       byte_tokens[256];
 
-    // Weight pointers (pointing inside raw_blob)
+    // Weight pointers (Q4_0 inside raw_blob; F32 norms copied to aligned buffer)
     OsoBlockQ4_0*    token_embd;
+    float*           norm_weights_buf;
     float*           output_norm;
     OsoBlockQ4_0*    output_weight;
     OsoLayerWeights* layers;
