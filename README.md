@@ -24,19 +24,24 @@ datasets:
   <img src="docs/images/portada_esp32s3.jpg" alt="ESP32-S3 N16R8 ejecutando LLM en español 100% offline" width="100%">
 </p>
 
-<h1 align="center">🧠 LLM en Español 100% Offline en ESP32-S3</h1>
+<h1 align="center">ESP32-S3 Offline LLM in Spanish — Lyrion-X (8.56M) &amp; Oso (7M)</h1>
 
 <p align="center">
-  <strong>Lyrion-X (8.56M) &amp; Oso (~7M) corriendo nativamente en microcontrolador con Arduino IDE, sin Wi-Fi, sin PC y sin librerías externas.</strong>
+  <strong>Corre un modelo de lenguaje (LLM) en español 100% offline dentro de un ESP32-S3 N16R8 usando Arduino IDE — sin Wi-Fi, sin APIs, sin PC y sin librerías externas.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Hardware-ESP32--S3%20N16R8-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32-S3">
-  <img src="https://img.shields.io/badge/Arduino%20IDE-2.x-00979D?style=for-the-badge&logo=arduino&logoColor=white" alt="Arduino IDE">
-  <img src="https://img.shields.io/badge/Cuantizaci%C3%B3n-Q4__0%20%C3%97%20Q8__0-blue?style=for-the-badge" alt="Q4_0">
-  <img src="https://img.shields.io/badge/Idioma-Espa%C3%B1ol-green?style=for-the-badge" alt="Español">
-  <img src="https://img.shields.io/badge/100%25-Offline-black?style=for-the-badge" alt="Offline">
+  <img src="https://img.shields.io/badge/Hardware-ESP32--S3%20N16R8-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32-S3 N16R8">
+  <img src="https://img.shields.io/badge/Arduino%20IDE-2.x-00979D?style=for-the-badge&logo=arduino&logoColor=white" alt="Arduino IDE 2.x">
+  <img src="https://img.shields.io/badge/Engine-Q4__0%20%C3%97%20Q8__0%20Dual--Core-blue?style=for-the-badge" alt="Q4_0 x Q8_0 Dual-Core">
+  <img src="https://img.shields.io/badge/Language-Espa%C3%B1ol%20%2F%20Spanish-green?style=for-the-badge" alt="Spanish LLM">
+  <img src="https://img.shields.io/badge/Offline-100%25-black?style=for-the-badge" alt="100% Offline">
+  <img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey?style=for-the-badge" alt="Apache 2.0">
 </p>
+
+> **TL;DR / Quick Summary:** Open-source **C/C++ Llama inference engine** for **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) running **Spanish-language LLMs offline** via **Arduino IDE** at **~2.5 tok/s** (`115200` baud Serial Monitor). Includes two ready-to-flash models: **Lyrion-X (8.56M, `4.94 MiB`, general chat + stories + Scratchpad math)** and **Oso (~7M, `4.05 MiB`, conversational Spanish)**, a pure-Python **GGUF → OSOB (`Q4_0`) converter**, and zero-plugin Windows flashing scripts.
+>
+> **Índice rápido:** [Hardware](#-hardware-requerido) · [Guía Arduino IDE](#-guía-paso-a-paso-en-arduino-ide) · [Videos en vivo](#-resultados-en-hardware-real-videos-sin-audio) · [Benchmarks](#-benchmarks-oficiales) · [Modelos y descargas](#-modelos-de-ia-disponibles-en-este-repositorio) · [Solución de errores](#-solución-de-problemas-frecuentes) · [FAQ](#-preguntas-frecuentes-faq)
 
 ---
 
@@ -134,8 +139,8 @@ Demos grabadas directamente en la **ESP32-S3 N16R8** respondiendo 100% offline c
 
 | Demo 1 — Arranque y respuesta en vivo | Demo 2 — Generación en tiempo real |
 | :---: | :---: |
-| [![Demo 1 ESP32-S3](docs/videos/demo_1_preview.gif)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_1_sin_audio.mp4) | [![Demo 2 ESP32-S3](docs/videos/demo_2_preview.gif)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_2_sin_audio.mp4) |
-| [▶️ Ver / descargar video completo (`demo_1_sin_audio.mp4`, 1.9 MB)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_1_sin_audio.mp4) | [▶️ Ver / descargar video completo (`demo_2_sin_audio.mp4`, 2.8 MB)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_2_sin_audio.mp4) |
+| [![Demo 1 ESP32-S3](docs/videos/demo_1_preview.gif)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_1_sin_audio.mp4) | [![Demo 2 ESP32-S3](docs/videos/demo_2_preview.gif)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_2_sin_audio.mp4) |
+| [▶️ Ver / descargar video completo (`demo_1_sin_audio.mp4`, 1.9 MB)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_1_sin_audio.mp4) | [▶️ Ver / descargar video completo (`demo_2_sin_audio.mp4`, 2.8 MB)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_2_sin_audio.mp4) |
 
 ### Salida real medida por Serial (`115200` baudios)
 ```text
@@ -202,15 +207,15 @@ Entrenado desde cero en español (`LlamaForCausalLM`, `hidden_size=288`, `8` cap
 
 - **Sketch:** `LyrionX_ESP32S3_Serial/LyrionX_ESP32S3_Serial.ino`
 - **Formato de prompt:** `Tú: {mensaje}\nLyrion:` (`BOS = 2`, `EOS = 3`)
-- **Descarga `.bin` para ESP32-S3 (`4.94 MiB`):** [`lyrion_x_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
+- **Descarga `.bin` para ESP32-S3 (`4.94 MiB`):** [`lyrion_x_q4.bin`](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
 
 ### 2. **Oso (~7M) — Complemento Especializado**
 Modelo Llama en español (`dim=256`, `hidden_dim=704`, `8` capas, MHA `4/4`, `seq_len=128`, vocabulario SentencePiece de `2,048` tokens) enfocado en conversación directa y cercana.
 
 - **Sketch:** `Oso_ESP32S3_Serial/Oso_ESP32S3_Serial.ino`
 - **Formato de prompt:** `Tú: {mensaje}\nOso:` (`BOS = 1`, `EOS = 2`)
-- **Descarga `.gguf` original (`4.07 MiB`):** [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
-- **Descarga `.bin` para ESP32-S3 (`4.05 MiB`):** [`oso_es_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
+- **Descarga `.gguf` original (`4.07 MiB`):** [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/oso_es_general_q4.gguf)
+- **Descarga `.bin` para ESP32-S3 (`4.05 MiB`):** [`oso_es_q4.bin`](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
 
 ---
 
@@ -254,3 +259,30 @@ python3 inspect_gguf.py tu_modelo.gguf
 python3 convert_gguf.py tu_modelo.gguf LyrionX_ESP32S3_Serial/model_data/mi_modelo_q4.bin
 ```
 *(No requiere instalar `gguf` ni `numpy`; funciona con Python 3 estándar).*
+
+---
+
+## ❓ Preguntas Frecuentes (FAQ)
+
+**¿Se puede correr un LLM en español 100% offline en un ESP32-S3?**
+Sí. Con un **ESP32-S3 N16R8** (16 MB Flash + 8 MB OPI PSRAM), cuantización `Q4_0` y el motor dual-core `oso_engine.cpp` incluido en este repositorio, puedes ejecutar modelos Llama en español de 7M–8.56M parámetros a ~2.5 tokens/s sin Wi-Fi ni librerías externas.
+
+**¿Qué placas ESP32-S3 son compatibles?**
+Cualquier placa **ESP32-S3 N16R8** (16 MB Flash, 8 MB **OPI PSRAM**), como DevKitC-1 N16R8 y clones equivalentes. No funciona en placas sin PSRAM o con solo 2 MB/4 MB de PSRAM porque los pesos (`4.05–4.94 MiB`) + KV-Cache (`1.5–2.2 MiB`) requieren **~6.3–6.6 MiB** de PSRAM total.
+
+**¿Cuál es la diferencia entre `LyrionX_ESP32S3_Serial` y `Oso_ESP32S3_Serial`?**
+- **`LyrionX_ESP32S3_Serial/`** *(recomendado / por defecto)*: modelo general **Lyrion-X (8.56M)** entrenado con matemáticas *Scratchpad* (100% en sumas de 2 dígitos con `/temp 0.0`), cuentos únicos y conversación en español.
+- **`Oso_ESP32S3_Serial/`**: complemento especializado **Oso (~7M)** más ligero (`4.05 MiB`), enfocado en conversación directa.
+
+**¿Por qué me sale `load partition table error!` o el Monitor Serie no imprime nada?**
+- `load partition table error!`: cambia **Flash Size** a **`16MB (128Mb)`** y **Flash Mode** a **`DIO 80MHz`** en Arduino IDE y vuelve a subir el sketch.
+- Monitor Serie vacío: si conectas al puerto **UART**, usa **`USB CDC On Boot: Disabled`**; si conectas al puerto **USB-OTG nativo**, usa **`Enabled`**. Asegúrate de abrirlo a **`115200` baudios**.
+
+**¿Puedo usar modelos `.gguf` propios en lugar de los incluidos?**
+Sí. Si tu modelo es arquitectura Llama cuantizado en `Q4_0` o `F16` con normas `F32` y tokenizador SentencePiece BPE, conviértelo con `convert_gguf.py` y flashea el `.bin` resultante en `0x410000`.
+
+---
+
+## ⭐ Citar / Apoyar el proyecto
+
+Si este proyecto te ayudó a ejecutar **Edge AI / TinyML / LLMs en español en ESP32-S3**, deja una estrella en el repositorio: **https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish**.
