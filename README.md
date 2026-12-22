@@ -1,24 +1,3 @@
----
-language:
-- es
-license: apache-2.0
-tags:
-- llama
-- tinyml
-- edge-ai
-- esp32
-- esp32-s3
-- gguf
-- scratchpad
-- spanish
-- small-language-model
-- arduino
-datasets:
-- robrenaud/multilingual_tinystories
-- mariagrandury/SpanishCasualChat
-- OpenAssistant/oasst2
-- OpenAssistant/oasst1
----
 
 <p align="center">
   <img src="docs/images/portada_esp32s3.jpg" alt="ESP32-S3 N16R8 ejecutando LLM en español 100% offline" width="100%">
@@ -36,22 +15,23 @@ datasets:
   <img src="https://img.shields.io/badge/Engine-Q4__0%20%C3%97%20Q8__0%20Dual--Core-blue?style=for-the-badge" alt="Q4_0 x Q8_0 Dual-Core">
   <img src="https://img.shields.io/badge/Language-Espa%C3%B1ol%20%2F%20Spanish-green?style=for-the-badge" alt="Spanish LLM">
   <img src="https://img.shields.io/badge/Offline-100%25-black?style=for-the-badge" alt="100% Offline">
+  <a href="https://huggingface.co/TU_USUARIO/Lyrion-X-8.5M-ES-GGUF"><img src="https://img.shields.io/badge/Hugging%20Face-GGUF%20Models-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face GGUF Models"></a>
   <img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey?style=for-the-badge" alt="Apache 2.0">
 </p>
 
-> **TL;DR / Quick Summary:** Open-source **C/C++ Llama inference engine** for **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) running **Spanish-language LLMs offline** via **Arduino IDE** at **~2.5 tok/s** (`115200` baud Serial Monitor). Includes two ready-to-flash models: **Lyrion-X (8.56M, `4.94 MiB`, general chat + stories + Scratchpad math)** and **Oso (~7M, `4.05 MiB`, conversational Spanish)**, a pure-Python **GGUF → OSOB (`Q4_0`) converter**, and zero-plugin Windows flashing scripts.
+> **TL;DR / Quick Summary:** Open-source **C/C++ Llama inference engine** for **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) running **Spanish-language LLMs trained from scratch** completely offline via **Arduino IDE** at **~2.5 tok/s** (`115200` baud Serial Monitor). Includes two ready-to-flash models: **Lyrion-X (8.56M, `4.94 MiB`, general chat + unique stories + Scratchpad math)** and **Oso (~7M, `4.05 MiB`, conversational Spanish)**, a pure-Python **GGUF → OSOB (`Q4_0`) converter**, and 1-click Windows flashing scripts.
 >
-> **Índice rápido:** [Hardware](#-hardware-requerido) · [Guía Arduino IDE](#-guía-paso-a-paso-en-arduino-ide) · [Videos en vivo](#-resultados-en-hardware-real-videos-sin-audio) · [Benchmarks](#-benchmarks-oficiales) · [Modelos y descargas](#-modelos-de-ia-disponibles-en-este-repositorio) · [Solución de errores](#-solución-de-problemas-frecuentes) · [FAQ](#-preguntas-frecuentes-faq)
+> **Índice rápido:** [Hardware](#-hardware-requerido) · [Guía Arduino IDE](#-guía-paso-a-paso-en-arduino-ide) · [Videos en vivo](#-resultados-en-hardware-real-videos-sin-audio) · [Cómo se entrenaron](#-cómo-se-entrenaron-los-modelos-lyrion-x-y-oso) · [Motor C/C++](#-arquitectura-del-motor-de-inferencia-oso_engine) · [Benchmarks](#-benchmarks-oficiales) · [Modelos y descargas](#-modelos-de-ia-disponibles-en-este-repositorio) · [Solución de errores](#-solución-de-problemas-frecuentes) · [FAQ](#-preguntas-frecuentes-faq)
 
 ---
 
 ## ⚡ ¿Qué hace especial este proyecto?
 
-Casi todos los demos de LLMs en microcontroladores están en inglés. Este proyecto corre modelos **Llama entrenados en español** directamente sobre un **ESP32-S3 N16R8** (Dual-core Xtensa LX7 @ 240 MHz, **16 MB Flash**, **8 MB OPI PSRAM**):
+Casi todos los demos de LLMs en microcontroladores están en inglés. Este proyecto corre modelos **Llama entrenados desde cero en español** directamente sobre un **ESP32-S3 N16R8** (Dual-core Xtensa LX7 @ 240 MHz, **16 MB Flash**, **8 MB OPI PSRAM**):
 
 - **Motor C/C++ propio (`oso_engine.h` / `oso_engine.cpp`)** — cero librerías de terceros.
 - **Multiplicación de matrices `Q4_0 × Q8_0`** — cuantización dinámica de activaciones a `int8` + producto punto entero.
-- **Aceleración Dual-Core** — Core 0 (`xTaskCreatePinnedToCore`) + Core 1 (`loop()`) en paralelo.
+- **Aceleración Dual-Core** — Core 0 (`xTaskCreatePinnedToCore`) + Core 1 (`loop()`) trabajando en paralelo en cada capa.
 - **Tokenizador SentencePiece BPE completo en C++** — soporta tildes (`á, é, í, ó, ú`), `ñ`, `¿`, `¡`, byte-fallback `<0xXX>` y tokens especiales `type == 4` (`Tú:`, `Lyrion:`).
 - **Memoria en PSRAM** — pesos + KV-Cache en los 8 MB OPI PSRAM mediante `ps_malloc()`, dejando **~1.4–1.7 MB de PSRAM libre** y **~345 KB de SRAM libre**.
 - **LED RGB integrado (`GPIO 48` / `GPIO 38`)** — 🟢 verde (listo), 🟣 morado (leyendo pregunta), 🔵 parpadeo azul/cian (generando token por token), 🔴 rojo (error).
@@ -143,6 +123,22 @@ Demos grabadas directamente en la **ESP32-S3 N16R8** respondiendo 100% offline c
 | [▶️ Ver / descargar video completo (`demo_1_sin_audio.mp4`, 1.9 MB)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_1_sin_audio.mp4) | [▶️ Ver / descargar video completo (`demo_2_sin_audio.mp4`, 2.8 MB)](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/docs/videos/demo_2_sin_audio.mp4) |
 
 ### Salida real medida por Serial (`115200` baudios)
+
+**Lyrion-X (8.56M — `lyrion_x_q4.bin`, modo Scratchpad y chat):**
+```text
+--- INFO DEL SISTEMA ---
+PSRAM total: 8.00 MB | PSRAM libre: ~1.43 MB | SRAM libre: ~345 KB
+Modelo: dim=288, layers=8, GQA=6/2, seq=256, vocab=2048
+------------------------
+
+Tú: hola
+Lyrion: Hola, ¿Cómo estás?
+
+Tú: 23 + 48   (/temp 0.0)
+Lyrion: Unidades: 3+8=11 (queda 1, llevo 1). Decenas: 2+4+1=7. Resultado: 71.
+```
+
+**Oso (~7M — `oso_es_q4.bin`, modo conversación):**
 ```text
 --- INFO DEL SISTEMA ---
 PSRAM total: 8.00 MB | PSRAM libre: 1.72 MB | SRAM libre: 345 KB
@@ -161,6 +157,52 @@ Oso: El color azul es como el cielo despejado y el agua del mar.
 
 ---
 
+## 🧠 Cómo se entrenaron los modelos (Lyrion-X y Oso)
+
+Ambos modelos fueron diseñados específicamente para operar bajo el límite estricto de **8 MB de PSRAM**, usando **vocabulario compacto de 2,048 tokens** (SentencePiece BPE en español). Un vocabulario pequeño es clave en TinyML: reduce drásticamente el tamaño de la matriz de *embeddings* (`vocab_size × hidden_size`), dejando la mayor parte de los parámetros disponibles para las capas Transformer reales.
+
+### 1. Entrenamiento de Lyrion-X (8.56M) — De cero a SFT V6.2
+
+**Lyrion-X** se construyó en PyTorch (`transformers` + `LlamaForCausalLM`) sobre Google Colab siguiendo un proceso iterativo en dos fases:
+
+#### Fase A: Pre-entrenamiento Base (desde cero)
+- **Tokenizador:** SentencePiece BPE entrenado desde cero en español (`2,048` tokens, `BOS=2`, `EOS=3`, `PAD=0`) con soporte completo de tildes, `ñ` y signos `¿¡`.
+- **Arquitectura:** `LlamaForCausalLM` con `hidden_size=288`, `8` capas, **Grouped-Query Attention (GQA 6/2)** para reducir el tamaño del KV-Cache en PSRAM y `n_ctx=256`.
+- **Objetivo:** Modelado de lenguaje causal puro sobre corpus en español (*FineWeb-2* / textos en español) para adquirir gramática y estructura del idioma.
+
+#### Fase B: Evolución del SFT (V1 → V6.2)
+El ajuste fino supervisado (*Supervised Fine-Tuning*) iteró 6 generaciones para resolver los problemas típicos de modelos sub-10M:
+1. **V1–V4 (Aritmética con Scratchpad):** Una red de 8.5M falla al predecir `48 + 36` en un solo paso. Al entrenarla con razonamiento explícito dígito a dígito (`Unidades -> Acarreo -> Decenas -> Resultado`), aprendió el algoritmo general y alcanzó `eval_loss = 0.0027` en matemáticas puras.
+2. **V5–V6.0 (Eliminación del "Modo Perico"):** Se eliminaron respuestas repetidas y se introdujeron cuentos 100% únicos (*TinyStories* en español) junto con separación de temperaturas (`temp=0.0` para exactitud matemática, `temp=0.6` para creatividad).
+3. **V6.1 (Integración de Conversación):** Se sumaron diálogos reales de `OpenAssistant/oasst1`, logrando 4/4 en pruebas matemáticas y cuentos distintos, pero heredando muletillas robóticas (*"¿En qué puedo ayudarte hoy?"*).
+4. **V6.2 (Pulido Final — Versión Publicada):** Se aplicó un filtro anti-muletillas de asistente, se balancearon los cuentos a 2,000 ejemplos para no dominar los tokens de chat, y se combinó `SpanishCasualChat` + `oasst2` + `oasst1`.
+
+#### Dataset Final SFT V6.2 (`12,007` ejemplos filtrados a `<= 256` tokens)
+| Pilar | Fuente | Ejemplos | Objetivo |
+| :--- | :--- | :---: | :--- |
+| **1. Matemáticas Scratchpad** | Generador propio (Tablas `0–12`, divisiones exactas, sumas 2 dígitos con acarreo, combinadas `a x b / c`) | **6,207** | Razonamiento paso a paso 100% neuronal |
+| **2. Cuentos Únicos** | `robrenaud/multilingual_tinystories` (filtrado ES, 110–380 chars, deduplicado) | **2,000** | Narrativa variada sin memorizar plantillas |
+| **3. Conversación Real** | `mariagrandury/SpanishCasualChat` + `OpenAssistant/oasst2` + `oasst1` (sin muletillas) | **3,800** | Diálogo fluido y natural en español |
+
+- **Hiperparámetros V6.2:** 5 épocas, `batch_size=32`, `lr=5e-4` (scheduler `cosine`, `warmup_steps=60`), `weight_decay=0.02`, `FP16`. El mejor checkpoint se seleccionó automáticamente en la **Época 3 (`Validation Loss = 1.2535`)**.
+- **Pipeline de exportación:** `PyTorch HF (FP16)` → `llama.cpp (GGUF F16 / Q8_0 / Q5_K_M)` → `convert_gguf.py` → **`OSOB Q4_0` (`4.94 MiB`)** para ESP32-S3.
+
+### 2. Entrenamiento de Oso (~7M) — Complemento Conversacional
+**Oso** utiliza una arquitectura Llama más compacta (`dim=256`, `hidden_dim=704`, `8` capas, **MHA 4/4**, `seq_len=128`, `2,048` tokens, `BOS=1`, `EOS=2`). Fue entrenado específicamente para **conversación corta y directa en español**, sacrificando la aritmética *Scratchpad* y la ventana de 256 tokens a cambio de pesar solo **`4.05 MiB`** en `Q4_0` y dejar **`1.72 MB` de PSRAM libre** en el ESP32-S3.
+
+---
+
+## ⚙️ Arquitectura del Motor de Inferencia (`oso_engine`)
+
+El motor está escrito en **C/C++ puro** (`oso_engine.h` / `oso_engine.cpp`) para correr directamente sobre FreeRTOS en el ESP32-S3:
+
+1. **Formato binario `OSOB` (`Q4_0`):** `convert_gguf.py` extrae los tensores de un archivo `.gguf`, empaqueta los pesos en bloques `Q4_0` (4 bits por peso + factor de escala `fp16` por bloque de 32) y mantiene las normas RMSNorm en `float32` para preservar estabilidad numérica.
+2. **Producto punto entero `Q4_0 × Q8_0`:** En tiempo de ejecución, los vectores de activación se cuantizan dinámicamente a `int8` (`Q8_0`), evitando multiplicaciones lentas en punto flotante en el bucle más pesado del Transformer.
+3. **Paralelismo Dual-Core:** Las multiplicaciones matriz-vector (`matmul`) dividen las filas entre el **Core 0** (tarea dedicada con `xTaskCreatePinnedToCore`) y el **Core 1** (`loop()` principal), duplicando prácticamente el rendimiento frente a un solo núcleo.
+4. **Gestión de memoria:** Los pesos y el KV-Cache se asignan en los 8 MB de **OPI PSRAM** (`ps_malloc`), mientras que los buffers calientes de activación se mantienen ágiles para sostener **~2.5 tok/s**.
+
+---
+
 ## 📊 Benchmarks Oficiales
 
 ### A. Compatibilidad en 8 MB OPI PSRAM (ESP32-S3 N16R8)
@@ -169,9 +211,9 @@ Oso: El color azul es como el cielo despejado y el agua del mar.
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **`lyrion_x_q4.bin`** (Lyrion-X 8.56M) ⭐ | `OSOB` (`Q4_0`) | **4.94 MiB** | 1.50 MiB (`seq=256`, GQA 6/2) | **~6.57 MiB** | ✅ **Sí** (~1.43 MiB libres) |
 | **`oso_es_q4.bin`** (Oso ~7M) | `OSOB` (`Q4_0`) | **4.05 MiB** | ~2.23 MiB (con buffers) | **~6.28 MiB** | ✅ **Sí** (~1.72 MiB libres) |
-| `lyrion_x_final_q5_k_m.gguf` | `GGUF` (`Q5_1`/`Q8_0`) | 6.70 MiB | 1.50 MiB | ~8.20+ MiB | ❌ **No** (excede 8 MB con KV-Cache) |
-| `lyrion_x_final_q8_0.gguf` | `GGUF` (`Q8_0`) | 8.73 MiB | 1.50 MiB | ~10.23+ MiB | ❌ **No** |
-| `lyrion_x_final_f16.gguf` | `GGUF` (`F16`) | 16.38 MiB | 1.50 MiB | ~17.88+ MiB | ❌ **No** |
+| `lyrion_x_final_q5_k_m.gguf` | `GGUF` (`Q5_K_M`) | 6.70 MiB | 1.50 MiB | ~8.20+ MiB | ❌ **No** *(ideal para Android/PC)* |
+| `lyrion_x_final_q8_0.gguf` | `GGUF` (`Q8_0`) | 8.73 MiB | 1.50 MiB | ~10.23+ MiB | ❌ **No** *(ideal para Android/PC)* |
+| `lyrion_x_final_f16.gguf` | `GGUF` (`F16`) | 16.38 MiB | 1.50 MiB | ~17.88+ MiB | ❌ **No** *(referencia PC)* |
 
 ### B. Calidad de Lenguaje — Lyrion-X V6.2 (8.56M, Wikipedia ES Holdout)
 | Métrica | Resultado | Nota |
@@ -188,10 +230,6 @@ Oso: El color azul es como el cielo despejado y el agua del mar.
 | **Combinadas (`a x b / c`)** | **57.5%** | Sensible a errores de tabla en el Paso 1 |
 | **PROMEDIO GLOBAL MATH** | **74.2%** | Sin calculadora ni *tool-calling* externo |
 
-> **Validación de `lyrion_x_q4.bin` tras cuantizar a `Q4_0`:**
-> - `Tú: hola` → `Lyrion: Hola, ¿Cómo estás?`
-> - `Tú: 23 + 48` (`temp=0.0`) → `Lyrion: Unidades: 3+8=11 (queda 1, llevo 1). Decenas: 2+4+1=7. Resultado: ...`
-
 ### D. Índice Anti-Perico (10 ejecuciones idénticas, `temp=0.6`)
 | Modo | Respuestas Únicas | Diversidad (`Distinct-2`) |
 | :--- | :---: | :---: |
@@ -203,15 +241,12 @@ Oso: El color azul es como el cielo despejado y el agua del mar.
 ## 🤖 Modelos de IA disponibles en este repositorio
 
 ### 1. **Lyrion-X (8.56M) — Modelo General** ⭐ *(Por defecto)*
-Entrenado desde cero en español (`LlamaForCausalLM`, `hidden_size=288`, `8` capas, GQA `6/2`, `n_ctx=256`, vocabulario SentencePiece de `2,048` tokens, versión **SFT V6.2** sobre **12,007 ejemplos**: 6,207 de matemáticas *Scratchpad*, 2,000 cuentos únicos de `multilingual_tinystories` y 3,800 turnos de `SpanishCasualChat` + `oasst2` + `oasst1`).
-
 - **Sketch:** `LyrionX_ESP32S3_Serial/LyrionX_ESP32S3_Serial.ino`
 - **Formato de prompt:** `Tú: {mensaje}\nLyrion:` (`BOS = 2`, `EOS = 3`)
 - **Descarga `.bin` para ESP32-S3 (`4.94 MiB`):** [`lyrion_x_q4.bin`](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
+- **Versiones GGUF para PC / Android (`F16`, `Q8_0`, `Q5_K_M`):** [Descargar en Hugging Face](https://huggingface.co/TU_USUARIO/Lyrion-X-8.5M-ES-GGUF)
 
 ### 2. **Oso (~7M) — Complemento Especializado**
-Modelo Llama en español (`dim=256`, `hidden_dim=704`, `8` capas, MHA `4/4`, `seq_len=128`, vocabulario SentencePiece de `2,048` tokens) enfocado en conversación directa y cercana.
-
 - **Sketch:** `Oso_ESP32S3_Serial/Oso_ESP32S3_Serial.ino`
 - **Formato de prompt:** `Tú: {mensaje}\nOso:` (`BOS = 1`, `EOS = 2`)
 - **Descarga `.gguf` original (`4.07 MiB`):** [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/raw/main/oso_es_general_q4.gguf)
@@ -223,6 +258,7 @@ Modelo Llama en español (`dim=256`, `hidden_dim=704`, `8` capas, MHA `4/4`, `se
 
 ```text
 ├── README.md
+├── LICENSE                           # Apache 2.0
 ├── oso_es_general_q4.gguf            # Modelo Oso original (Q4_0, 4.07 MiB)
 ├── convert_gguf.py                   # Conversor puro Python (Q4_0 / F16 -> OSOB .bin)
 ├── inspect_gguf.py                   # Inspector de metadatos y tensores GGUF
@@ -262,6 +298,15 @@ python3 convert_gguf.py tu_modelo.gguf LyrionX_ESP32S3_Serial/model_data/mi_mode
 
 ---
 
+## ⚠️ Limitaciones honestas
+
+Este es un proyecto de ingeniería y demostración de **TinyML / Edge AI** en 7M–8.56M de parámetros:
+- **Sin conocimiento enciclopédico:** Con menos de 5 MB de pesos no almacena hechos del mundo, historia ni ciencia compleja; ante preguntas fuera de dominio puede divagar o caer en estilo narrativo.
+- **Contexto corto:** Máximo `256` tokens en Lyrion-X y `128` en Oso (ideal para turnos cortos).
+- **Tramas largas:** En cuentos de más de 4–5 oraciones puede mezclar personajes por el límite físico de `hidden_size=288`.
+
+---
+
 ## ❓ Preguntas Frecuentes (FAQ)
 
 **¿Se puede correr un LLM en español 100% offline en un ESP32-S3?**
@@ -274,10 +319,6 @@ Cualquier placa **ESP32-S3 N16R8** (16 MB Flash, 8 MB **OPI PSRAM**), como DevKi
 - **`LyrionX_ESP32S3_Serial/`** *(recomendado / por defecto)*: modelo general **Lyrion-X (8.56M)** entrenado con matemáticas *Scratchpad* (100% en sumas de 2 dígitos con `/temp 0.0`), cuentos únicos y conversación en español.
 - **`Oso_ESP32S3_Serial/`**: complemento especializado **Oso (~7M)** más ligero (`4.05 MiB`), enfocado en conversación directa.
 
-**¿Por qué me sale `load partition table error!` o el Monitor Serie no imprime nada?**
-- `load partition table error!`: cambia **Flash Size** a **`16MB (128Mb)`** y **Flash Mode** a **`DIO 80MHz`** en Arduino IDE y vuelve a subir el sketch.
-- Monitor Serie vacío: si conectas al puerto **UART**, usa **`USB CDC On Boot: Disabled`**; si conectas al puerto **USB-OTG nativo**, usa **`Enabled`**. Asegúrate de abrirlo a **`115200` baudios**.
-
 **¿Puedo usar modelos `.gguf` propios en lugar de los incluidos?**
 Sí. Si tu modelo es arquitectura Llama cuantizado en `Q4_0` o `F16` con normas `F32` y tokenizador SentencePiece BPE, conviértelo con `convert_gguf.py` y flashea el `.bin` resultante en `0x410000`.
 
@@ -286,3 +327,8 @@ Sí. Si tu modelo es arquitectura Llama cuantizado en `Q4_0` o `F16` con normas 
 ## ⭐ Citar / Apoyar el proyecto
 
 Si este proyecto te ayudó a ejecutar **Edge AI / TinyML / LLMs en español en ESP32-S3**, deja una estrella en el repositorio: **https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish**.
+
+*Desarrollado por **Kevin Márquez Meléndez** bajo licencia Apache 2.0.*
+```
+
+Recuerda únicamente reemplazar las dos apariciones de `TU_USUARIO/Lyrion-X-8.5M-ES-GGUF` por tu URL real de Hugging Face en cuanto subas los `.gguf`.
