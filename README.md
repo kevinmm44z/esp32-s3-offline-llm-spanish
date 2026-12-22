@@ -7,10 +7,12 @@ tags:
 - tinyml
 - edge-ai
 - esp32
+- esp32-s3
 - gguf
 - scratchpad
 - spanish
 - small-language-model
+- arduino
 datasets:
 - robrenaud/multilingual_tinystories
 - mariagrandury/SpanishCasualChat
@@ -18,169 +20,96 @@ datasets:
 - OpenAssistant/oasst1
 ---
 
-# Lyrion-X (8.56M) — Nano-LLM en Español para Edge AI y ESP32-S3
+<p align="center">
+  <img src="docs/images/portada_esp32s3.jpg" alt="ESP32-S3 N16R8 ejecutando LLM en español 100% offline" width="100%">
+</p>
 
-**Lyrion-X** es un modelo de lenguaje pequeño (*Nano-LLM*) de **8.56 millones de parámetros** basado en arquitectura `LlamaForCausalLM`, entrenado desde cero en español y cuantizado a **GGUF** (`6.70 MB` en `Q5_K_M`) para correr 100% *offline* en hardware con recursos extremos como el **ESP32-S3 (8 MB PSRAM)**, Android o PCs modestas.
+<h1 align="center">🧠 LLM en Español 100% Offline en ESP32-S3</h1>
 
-El objetivo del proyecto no es competir con modelos masivos de miles de millones de parámetros, sino demostrar empíricamente hasta dónde se puede llevar una red neuronal pura de `< 7 MB` combinando **razonamiento aritmético paso a paso (*Scratchpad*)**, **generación creativa no repetitiva (anti-perico)** y **conversación básica en español** sin depender de reglas fijas ni APIs externas.
+<p align="center">
+  <strong>Lyrion-X (8.56M) &amp; Oso (~7M) corriendo nativamente en microcontrolador con Arduino IDE, sin Wi-Fi, sin PC y sin librerías externas.</strong>
+</p>
 
----
-
-## 1. Especificaciones Técnicas
-
-| Parámetro | Valor |
-| :--- | :--- |
-| **Arquitectura** | `LlamaForCausalLM` (entrenado desde cero) |
-| **Parámetros totales** | **8.56M** |
-| **Dimensión oculta (`hidden_size`)** | 288 |
-| **Ventana de contexto (`n_ctx`)** | 256 tokens |
-| **Tokenizador** | SentencePiece propio (vocabulario de **2,048 tokens** optimizado para español) |
-| **Idioma** | Español (`es`) |
-| **Ejecución** | 100% Offline (PyTorch / `llama.cpp` / GGUF) |
-| **Versión documentada** | **SFT V6.2** |
-
-### Variantes GGUF Disponibles
-
-| Archivo | Cuantización | Tamaño | Uso recomendado |
-| :--- | :--- | :---: | :--- |
-| `lyrion_x_final_f16.gguf` | `F16` | **16.38 MB** | Referencia sin pérdida / evaluación en PC |
-| `lyrion_x_final_q8_0.gguf` | `Q8_0` | **8.73 MB** | Android / PC / máxima fidelidad cuantizada |
-| `lyrion_x_final_q5_k_m.gguf` | `Q5_K_M` | **6.70 MB** | **ESP32-S3 (8 MB PSRAM)** y sistemas embebidos |
+<p align="center">
+  <img src="https://img.shields.io/badge/Hardware-ESP32--S3%20N16R8-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32-S3">
+  <img src="https://img.shields.io/badge/Arduino%20IDE-2.x-00979D?style=for-the-badge&logo=arduino&logoColor=white" alt="Arduino IDE">
+  <img src="https://img.shields.io/badge/Cuantizaci%C3%B3n-Q4__0%20%C3%97%20Q8__0-blue?style=for-the-badge" alt="Q4_0">
+  <img src="https://img.shields.io/badge/Idioma-Espa%C3%B1ol-green?style=for-the-badge" alt="Español">
+  <img src="https://img.shields.io/badge/100%25-Offline-black?style=for-the-badge" alt="Offline">
+</p>
 
 ---
 
-## 2. Metodología y Evolución del Entrenamiento (V1 → V6.2)
+## ⚡ ¿Qué hace especial este proyecto?
 
-El desarrollo siguió un proceso iterativo documentado para resolver los tres problemas clásicos de los modelos sub-10M: **alucinación aritmética**, **efecto "perico" (memorización de plantillas fijas)** y **muletillas robóticas de asistente**.
+Casi todos los demos de LLMs en microcontroladores están en inglés. Este proyecto corre modelos **Llama entrenados en español** directamente sobre un **ESP32-S3 N16R8** (Dual-core Xtensa LX7 @ 240 MHz, **16 MB Flash**, **8 MB OPI PSRAM**):
 
-1. **Pre-entrenamiento base:** Entrenamiento causal desde cero sobre texto en español con tokenizador SentencePiece de 2,048 tokens (`lyrion_spm_pretrain_2048.model`).
-2. **SFT V1–V4 (Dominio de Aritmética Pura):** Se comprobó que una red de 8.56M falla al predecir sumas de dos dígitos de golpe, pero alcanza **precisión algorítmica** si se entrena con *Scratchpad* explícito dígito a dígito (`Unidades -> Acarreo -> Decenas -> Resultado`). En V4 alcanzó `eval_loss = 0.0027`.
-3. **SFT V5–V6.0 (Eliminación del "Modo Perico"):** Se descartaron datasets con respuestas fijas repetidas y se migró a cuentos 100% únicos (*TinyStories* en español) combinados con muestreo controlado (`temperature > 0` en modo creativo, `temperature = 0.0` en matemáticas).
-4. **SFT V6.1 (Integración de 3 Pilares):** Se incorporó conversación real en español (`OpenAssistant/oasst1`), logrando 4/4 en pruebas matemáticas y cuentos únicos, pero con sesgo hacia muletillas genéricas (*"¿En qué puedo ayudarte hoy?"*).
-5. **SFT V6.2 (Pulido Final — Versión Publicada):**
-   * Se filtraron explícitamente muletillas de asistente (*"como modelo de lenguaje"*, *"en qué puedo ayudarte"*, etc.).
-   * Se balanceó la proporción de tokens reduciendo cuentos a 2,000 ejemplos únicos para evitar que dominaran el modo conversación.
-   * Se integraron diálogos casuales (`SpanishCasualChat`) y turnos limpios de `oasst2`.
-
----
-
-## 3. Composición del Dataset SFT V6.2 (12,007 ejemplos)
-
-Todos los ejemplos pasan por un filtro estricto de longitud real en tokens (`<= 256` tokens incluyendo prompt y `EOS`) para evitar truncamientos.
-
-| Pilar | Fuente | Ejemplos | Objetivo |
-| :--- | :--- | :---: | :--- |
-| **1. Matemáticas Scratchpad** | Generador propio (Tablas `0–12`, divisiones exactas, sumas 2 dígitos con acarreo, combinadas `a x b / c`) | **6,207** | Razonamiento paso a paso 100% neuronal |
-| **2. Cuentos Únicos** | `robrenaud/multilingual_tinystories` (filtrado ES, 110–380 chars, deduplicado) | **2,000** | Generalización narrativa sin repetir plantillas |
-| **3. Conversación Real** | `mariagrandury/SpanishCasualChat` + `OpenAssistant/oasst2` + `oasst1` (sin muletillas) | **3,800** | Diálogo fluido y variado en español |
-
-### Hiperparámetros de Entrenamiento (V6.2)
-* **Épocas:** 5 (mejor checkpoint seleccionado automáticamente en **Época 3** con `Validation Loss = 1.2535`).
-* **Batch size:** 32 | **Learning Rate:** `5e-4` (scheduler `cosine`, `warmup_steps = 60`).
-* **Regularización:** `weight_decay = 0.02`, `max_grad_norm = 1.0`, `FP16`.
+- **Motor C/C++ propio (`oso_engine.h` / `oso_engine.cpp`)** — cero librerías de terceros.
+- **Multiplicación de matrices `Q4_0 × Q8_0`** — cuantización dinámica de activaciones a `int8` + producto punto entero.
+- **Aceleración Dual-Core** — Core 0 (`xTaskCreatePinnedToCore`) + Core 1 (`loop()`) en paralelo.
+- **Tokenizador SentencePiece BPE completo en C++** — soporta tildes (`á, é, í, ó, ú`), `ñ`, `¿`, `¡`, byte-fallback `<0xXX>` y tokens especiales `type == 4` (`Tú:`, `Lyrion:`).
+- **Memoria en PSRAM** — pesos + KV-Cache en los 8 MB OPI PSRAM mediante `ps_malloc()`, dejando **~1.4–1.7 MB de PSRAM libre** y **~345 KB de SRAM libre**.
+- **LED RGB integrado (`GPIO 48` / `GPIO 38`)** — 🟢 verde (listo), 🟣 morado (leyendo pregunta), 🔵 parpadeo azul/cian (generando token por token), 🔴 rojo (error).
+- **Dos sketches listos para doble clic en Arduino IDE**:
+  - **`LyrionX_ESP32S3_Serial/`** ⭐ *(por defecto — modelo general con chat, cuentos y matemáticas Scratchpad)*.
+  - **`Oso_ESP32S3_Serial/`** *(complemento especializado en conversación directa)*.
 
 ---
 
-## 4. Benchmarks Oficiales y Reproducibles
+## 🛠️ Hardware requerido
 
-Evaluación ejecutada sobre el modelo final **Lyrion-X V6.2 (8.56M)** en GPU CUDA (FP16) y validación comparativa en CPU sobre los 3 archivos `.gguf`.
+- **Placa:** `ESP32-S3 N16R8` (**16 MB Flash**, **8 MB OPI PSRAM**).
+- **Conexión:** solo cable USB a la PC (Monitor Serie a **`115200` baudios**; no requiere pantalla, bocina ni micrófono).
 
-### A. Calidad de Lenguaje (Wikipedia ES Holdout — texto no visto)
-| Métrica | Resultado | Nota |
-| :--- | :---: | :--- |
-| **Token Perplexity** (`vocab=2048`) | **22.08** | Medido sobre artículos de Wikipedia en español |
-| **Bits-Per-Byte (BPB)** | **1.751** | Menor es mejor (independiente del vocabulario) |
-| **Byte Perplexity (`byte_ppl`)** | **3.366** | Comparable con modelos del *Tiny-ML Leaderboard* |
-
-### B. Precisión Matemática (120 problemas aleatorios, 100% Red Neuronal, `temp=0.0`)
-| Categoría | Exact Match | Observación |
-| :--- | :---: | :--- |
-| **Sumas de 2 dígitos (con acarreo)** | **100.0%** (40/40) | Demuestra aprendizaje real del algoritmo vía *Scratchpad* |
-| **Tablas 0–12 (suma/multiplicación)** | **65.0%** | Memoria directa sin *Scratchpad* |
-| **Combinadas (`a x b / c`)** | **57.5%** | Sensible a errores de tabla en el Paso 1 |
-| **PROMEDIO GLOBAL MATH** | **74.2%** | Sin calculadora ni *tool-calling* externo |
-
-### C. Índice Anti-Perico (10 ejecuciones idénticas del mismo prompt, `temp=0.6`)
-| Modo | Respuestas Únicas | Diversidad (`Distinct-2`) |
-| :--- | :---: | :--- |
-| **Cuentos** (`"cuentame un cuento corto"`) | **100.0%** | **71.6%** |
-| **Chat** (`"hola, hoy tuve un día muy pesado"`) | **100.0%** | **89.4%** |
-
-### D. Velocidad y Latencia
-* **PyTorch CUDA (FP16):** `42.3 tokens/seg`.
-* **GGUF en CPU (`llama-cpp-python`):**
-  * `Q5_K_M` (6.70 MB): `161 ms – 528 ms` por respuesta completa.
-  * `Q8_0` (8.73 MB): `213 ms – 645 ms` por respuesta completa.
+| Conexión por puerto USB / UART | Reverso de la placa (`USB-OTG` / `COM`) |
+| :---: | :---: |
+| <img src="docs/images/esp32s3_conexion_usb.jpg" alt="Conexión USB ESP32-S3" width="100%"> | <img src="docs/images/esp32s3_reverso.jpg" alt="Reverso ESP32-S3 N16R8" width="100%"> |
 
 ---
 
-## 5. Formato de Prompt y Uso Recomendado
+## 🚀 Guía paso a paso en Arduino IDE
 
-El modelo fue entrenado con el siguiente formato exacto (con `BOS = 2` y `EOS = 3`):
+### Ajustes obligatorios en `Herramientas` (evita errores en ESP32-S3 N16R8)
 
-```text
-Tú: {mensaje del usuario}
-Lyrion:
-```
+| Opción | Valor exacto | Por qué |
+| :--- | :--- | :--- |
+| **Placa (Board)** | `ESP32S3 Dev Module` | Selección base para S3 |
+| **Flash Size** | **`16MB (128Mb)`** | Si queda en `4MB` dará `load partition table error!` |
+| **Flash Mode** | **`DIO 80MHz`** | Recomendado en placas N16R8 (evita boot loops de `QIO`) |
+| **PSRAM** | **`OPI PSRAM`** | Obligatorio (en N16R8 son 8 MB OPI, **no** `Disabled` ni `QSPI`) |
+| **Partition Scheme** | `Default 4MB with spiffs` | Arduino IDE 2.x carga automáticamente `partitions.csv` local |
+| **USB CDC On Boot** | `Disabled` (puerto UART) / `Enabled` (USB-OTG nativo) | Según el conector donde enchufes el cable |
+| **Monitor Serie** | **`115200` baudios** | Fin de línea: `Ambos NL & CR` o `Nueva línea` |
 
----
+### Paso 1: Abrir el archivo `.ino` (doble clic)
+![Abrir el archivo .ino](docs/images/01_abrir_archivo.png)
 
-## 6. Implementación en ESP32-S3 N16R8 (2 sketches listos para Arduino IDE)
+### Paso 2: Revisar que estén todos los archivos antes de compilar
+Verifica que el `.ino`, `oso_engine.cpp`, `oso_engine.h`, `partitions.csv` y `model_data/` estén juntos en la carpeta:
+![Archivos antes de compilar](docs/images/02_archivos_antes_de_compilar.png)
 
-El repositorio incluye **dos carpetas autocontenidas** listas para abrir con doble clic en Arduino IDE:
+### Paso 3: Ubicar el menú **Herramientas** en Arduino IDE
+![Ubicar botón Herramientas](docs/images/03_ubicar_herramientas.png)
 
-| Carpeta / Sketch | Rol | Modelo Flash (`0x410000`) | Tamaño `.bin` | PSRAM libre aprox. |
-| :--- | :--- | :--- | :---: | :---: |
-| **`LyrionX_ESP32S3_Serial/`** ⭐ *(Por defecto)* | **Modelo general en español** (chat, cuentos y matemáticas *Scratchpad*) | `model_data/lyrion_x_q4.bin` | **4.94 MiB** | ~1.43 MiB |
-| **`Oso_ESP32S3_Serial/`** *(Complemento)* | **Modelo especializado** (conversación cálida y directa en español) | `model_data/oso_es_q4.bin` | **4.05 MiB** | ~1.72 MiB |
+### Paso 4: Configuración por defecto (⚠️ NO compilar así)
+Por defecto Arduino IDE trae `Flash Size: 4MB` y `PSRAM: Disabled`:
+![Herramientas por defecto](docs/images/04_herramientas_por_defecto.png)
 
-### Descarga de archivos incluidos en el repo
-- **Lyrion-X `Q4_0` `.bin` para ESP32-S3 (`4.94 MiB`)**: [`LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
-- **Oso `.gguf` original (`4.07 MiB`)**: [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
-- **Oso `.bin` para ESP32-S3 (`4.05 MiB`)**: [`Oso_ESP32S3_Serial/model_data/oso_es_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
+### Paso 5: Configuración correcta (`16MB`, `DIO 80MHz`, `OPI PSRAM`)
+![Herramientas configuradas](docs/images/05_herramientas_configuradas.png)
 
-### Compatibilidad con los 8 MB de OPI PSRAM del ESP32-S3 N16R8
+### Paso 6: Cerrar el Monitor Serie antes de subir
+Si queda abierto bloqueará el puerto COM/serial (`Acceso denegado`):
+![Cerrar Monitor Serie](docs/images/06_cerrar_monitor_serie.png)
 
-| Modelo / Variante | Formato | Tamaño archivo | KV-Cache (`float32`) | PSRAM estimada total | ¿Cabe en 8 MB PSRAM? |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **`oso_es_q4.bin`** (Oso ~7M) | `OSOB` (`Q4_0`) | **4.05 MiB** | ~2.23 MiB (con buffers) | **~6.28 MiB** | ✅ **Sí** (~1.72 MiB libres) |
-| **`lyrion_x_q4.bin`** (Lyrion-X 8.56M) | `OSOB` (`Q4_0`) | **4.94 MiB** | 1.50 MiB (`seq=256`, GQA 6/2) | **~6.57 MiB** | ✅ **Sí** (~1.43 MiB libres) |
-| `lyrion_x_final_q5_k_m.gguf` | `GGUF` (`Q5_1`/`Q8_0`) | 6.70 MiB | 1.50 MiB | ~8.20+ MiB | ❌ **No** (excede 8 MB con KV-Cache) |
-| `lyrion_x_final_q8_0.gguf` | `GGUF` (`Q8_0`) | 8.73 MiB | 1.50 MiB | ~10.23+ MiB | ❌ **No** |
-| `lyrion_x_final_f16.gguf` | `GGUF` (`F16`) | 16.38 MiB | 1.50 MiB | ~17.88+ MiB | ❌ **No** |
+### Paso 7: Compilar y subir el firmware
+![Compilando y subiendo](docs/images/07_compilando_y_subiendo.png)
 
-> **Nota sobre Lyrion-X `Q4_0`:** `convert_gguf.py` cuantiza automáticamente `lyrion_x_final_f16.gguf` a `Q4_0` (formato plano `OSOB` compatible con `oso_engine.cpp`), y el motor detecta automáticamente los tokens especiales `type == 4` (`Tú:`, `Lyrion:`) y el nombre del asistente (`Lyrion:` vs `Oso:`).
->
-> **Validación de `lyrion_x_q4.bin` en PC (`validate_bin.py`):**
-> - `Tú: hola` → `Lyrion: Hola, ¿Cómo estás?`
-> - `Tú: 23 + 48` (`temp=0.0`) → `Lyrion: Unidades: 3+8=11 (queda 1, llevo 1). Decenas: 2+4+1=7. Resultado: ...` *(razonamiento Scratchpad preservado tras cuantizar a `Q4_0`)*
-
-### Ajustes obligatorios en Arduino IDE (`Herramientas`)
-- **Placa (Board):** `ESP32S3 Dev Module`
-- **Flash Size:** `16MB (128Mb)` *(obligatorio; si se deja en 4MB dará `load partition table error!`)*
-- **Flash Mode:** `DIO 80MHz` *(recomendado en N16R8; `QIO` puede provocar reinicios en algunos módulos)*
-- **PSRAM:** `OPI PSRAM` *(obligatorio para los 8 MB OPI PSRAM)*
-- **Partition Scheme:** `Default 4MB with spiffs` *(Arduino IDE usa automáticamente `partitions.csv` local)*
-- **USB CDC On Boot:** `Disabled` (si conectas al puerto **UART**) o `Enabled` (puerto **USB nativo / OTG**)
-- **Monitor Serie:** `115200` baudios (`Ambos NL & CR` o `Nueva línea`)
-
-### Flasheo del modelo en Flash (`0x410000`)
-
-Cada carpeta trae su propio script **`1_SUBIR_MODELO_FLASH.bat`** y su propio **`.ino`** (`2_ABRIR_EN_ARDUINO.bat`):
-
-#### Usar **Lyrion-X** *(Por defecto — modelo general)*
-1. Abre **`LyrionX_ESP32S3_Serial/LyrionX_ESP32S3_Serial.ino`** (o doble clic en `2_ABRIR_EN_ARDUINO.bat`) y presiona **Subir**.
-2. Cierra el Monitor Serie y ejecuta **`LyrionX_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat`** (graba `lyrion_x_q4.bin` en `0x410000`).
-3. Abre el **Monitor Serie** a **`115200` baudios** (`Ambos NL & CR` o `Nueva línea`).
-
-#### Usar **Oso** *(Complemento especializado)*
-1. Abre **`Oso_ESP32S3_Serial/Oso_ESP32S3_Serial.ino`** (o doble clic en `2_ABRIR_EN_ARDUINO.bat`) y presiona **Subir**.
-2. Cierra el Monitor Serie y ejecuta **`Oso_ESP32S3_Serial/1_SUBIR_MODELO_FLASH.bat`** (graba `oso_es_q4.bin` en `0x410000`).
-3. Abre el **Monitor Serie** a **`115200` baudios** (`Ambos NL & CR` o `Nueva línea`).
-
-#### Comando directo en macOS / Linux (`esptool`)
+### Paso 8: Grabar el modelo en Flash (`0x410000`)
+- **En Windows:** cierra el Monitor Serie y haz doble clic en `1_SUBIR_MODELO_FLASH.bat` dentro de la carpeta del modelo que quieras usar (`LyrionX_ESP32S3_Serial/` o `Oso_ESP32S3_Serial/`).
+- **En macOS / Linux:**
 ```bash
-# Lyrion-X (por defecto)
+# Lyrion-X (por defecto — modelo general)
 esptool --chip esp32s3 --port /dev/cu.usbmodemXXXX --baud 921600 \
   write-flash -z 0x410000 LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin
 
@@ -189,42 +118,139 @@ esptool --chip esp32s3 --port /dev/cu.usbmodemXXXX --baud 921600 \
   write-flash -z 0x410000 Oso_ESP32S3_Serial/model_data/oso_es_q4.bin
 ```
 
-> **Tip para pruebas matemáticas en Lyrion-X:** en el Monitor Serie envía `/temp 0.0` antes de preguntar una suma (ej. `23 + 48`) para obtener el *Scratchpad* determinista; para chat/cuentos usa `/temp 0.45` o `/temp 0.6`.
+### Paso 9: Abrir el Monitor Serie (`115200` baudios)
+![Ubicar botón Monitor Serie](docs/images/08_ubicar_monitor_serie.png)
+
+### Paso 10: Escribir tu pregunta y chatear offline
+![Dónde escribir en el Monitor Serie](docs/images/09_escribir_en_monitor_serie.png)
+
+> **Comandos rápidos en Monitor Serie:** `/info` (memoria y parámetros) · `/temp 0.0` (recomendado para matemáticas *Scratchpad* en Lyrion-X) · `/temp 0.45` (conversación).
 
 ---
 
-## 📸 Guía visual paso a paso en Arduino IDE
+## 🎥 Resultados en Hardware Real (Videos sin audio)
 
-### Paso 1: Abrir el archivo `.ino` (doble clic)
-![Abrir el archivo .ino](docs/images/01_abrir_archivo.png)
+Demos grabadas directamente en la **ESP32-S3 N16R8** respondiendo 100% offline con el LED RGB integrado parpadeando al generar cada token *(pistas de audio eliminadas)*:
 
-### Paso 2: Revisar que estén todos los archivos antes de compilar
-Verifica que el `.ino`, `oso_engine.cpp`, `oso_engine.h`, `partitions.csv` y `model_data/` estén en la misma carpeta:
-![Archivos antes de compilar](docs/images/02_archivos_antes_de_compilar.png)
+| Demo 1 — Arranque y respuesta en vivo | Demo 2 — Generación en tiempo real |
+| :---: | :---: |
+| [![Demo 1 ESP32-S3](docs/videos/demo_1_preview.gif)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_1_sin_audio.mp4) | [![Demo 2 ESP32-S3](docs/videos/demo_2_preview.gif)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_2_sin_audio.mp4) |
+| [▶️ Ver / descargar video completo (`demo_1_sin_audio.mp4`, 1.9 MB)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_1_sin_audio.mp4) | [▶️ Ver / descargar video completo (`demo_2_sin_audio.mp4`, 2.8 MB)](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/docs/videos/demo_2_sin_audio.mp4) |
 
-### Paso 3: Ubicar el menú **Herramientas** en Arduino IDE
-![Ubicar botón Herramientas](docs/images/03_ubicar_herramientas.png)
+### Salida real medida por Serial (`115200` baudios)
+```text
+--- INFO DEL SISTEMA ---
+PSRAM total: 8.00 MB | PSRAM libre: 1.72 MB | SRAM libre: 345 KB
+Parámetros: max_tokens=96 | temp=0.45 | top_p=0.90 | repeat_penalty=1.15
+Modelo: dim=256, hidden=704, layers=8, heads=4, seq=128, vocab=2048
+------------------------
 
-### Paso 4: Comparar la configuración por defecto vs. la correcta para ESP32-S3 N16R8
-Por defecto, Arduino IDE suele dejar **`Flash Size: 4MB`** y **`PSRAM: Disabled`** (eso causa errores):
-![Herramientas por defecto](docs/images/04_herramientas_por_defecto.png)
+Tú: Hola
+Oso: No tengas miedo, estoy aquí contigo cuidándote.
+[Velocidad: 2.49 tok/s | Tiempo: 4.0s | PSRAM libre: 1.72 MB]
 
-### Paso 5: Aplicar la configuración exacta (`16MB`, `DIO 80MHz`, `OPI PSRAM`)
-Deja las opciones exactamente así (**`USB CDC On Boot: Disabled`** si usas el puerto UART, **`Flash Mode: DIO 80MHz`**, **`Flash Size: 16MB (128Mb)`**, **`PSRAM: OPI PSRAM`**):
-![Herramientas configuradas](docs/images/05_herramientas_configuradas.png)
+Tú: ¿Qué es el color azul?
+Oso: El color azul es como el cielo despejado y el agua del mar.
+[Velocidad: 2.52 tok/s | Tiempo: 7.5s | PSRAM libre: 1.72 MB]
+```
 
-### Paso 6: Cerrar el Monitor Serie antes de subir
-Si el Monitor Serie está abierto, bloqueará el puerto COM/serial:
-![Cerrar Monitor Serie](docs/images/06_cerrar_monitor_serie.png)
+---
 
-### Paso 7: Compilar y subir el firmware
-Presiona el botón de **Subir (Upload)** y espera a que termine sin errores:
-![Compilando y subiendo](docs/images/07_compilando_y_subiendo.png)
+## 📊 Benchmarks Oficiales
 
-### Paso 8: Abrir el Monitor Serie (`115200` baudios)
-![Ubicar botón Monitor Serie](docs/images/08_ubicar_monitor_serie.png)
+### A. Compatibilidad en 8 MB OPI PSRAM (ESP32-S3 N16R8)
 
-### Paso 9: Escribir tu pregunta y chatear offline
-![Dónde escribir en el Monitor Serie](docs/images/09_escribir_en_monitor_serie.png)
+| Modelo / Variante | Formato | Tamaño archivo | KV-Cache (`float32`) | PSRAM estimada total | ¿Cabe en 8 MB? |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`lyrion_x_q4.bin`** (Lyrion-X 8.56M) ⭐ | `OSOB` (`Q4_0`) | **4.94 MiB** | 1.50 MiB (`seq=256`, GQA 6/2) | **~6.57 MiB** | ✅ **Sí** (~1.43 MiB libres) |
+| **`oso_es_q4.bin`** (Oso ~7M) | `OSOB` (`Q4_0`) | **4.05 MiB** | ~2.23 MiB (con buffers) | **~6.28 MiB** | ✅ **Sí** (~1.72 MiB libres) |
+| `lyrion_x_final_q5_k_m.gguf` | `GGUF` (`Q5_1`/`Q8_0`) | 6.70 MiB | 1.50 MiB | ~8.20+ MiB | ❌ **No** (excede 8 MB con KV-Cache) |
+| `lyrion_x_final_q8_0.gguf` | `GGUF` (`Q8_0`) | 8.73 MiB | 1.50 MiB | ~10.23+ MiB | ❌ **No** |
+| `lyrion_x_final_f16.gguf` | `GGUF` (`F16`) | 16.38 MiB | 1.50 MiB | ~17.88+ MiB | ❌ **No** |
 
-*(Próximamente: foto de la placa física **ESP32-S3 N16R8** con el LED RGB parpadeando).*
+### B. Calidad de Lenguaje — Lyrion-X V6.2 (8.56M, Wikipedia ES Holdout)
+| Métrica | Resultado | Nota |
+| :--- | :---: | :--- |
+| **Token Perplexity** (`vocab=2048`) | **22.08** | Medido sobre artículos de Wikipedia en español |
+| **Bits-Per-Byte (BPB)** | **1.751** | Menor es mejor (independiente del vocabulario) |
+| **Byte Perplexity (`byte_ppl`)** | **3.366** | Comparable con modelos del *Tiny-ML Leaderboard* |
+
+### C. Precisión Matemática — Lyrion-X V6.2 (120 problemas, 100% Red Neuronal, `temp=0.0`)
+| Categoría | Exact Match | Observación |
+| :--- | :---: | :--- |
+| **Sumas de 2 dígitos (con acarreo)** | **100.0%** (40/40) | Razonamiento real vía *Scratchpad* dígito a dígito |
+| **Tablas 0–12 (suma/multiplicación)** | **65.0%** | Memoria directa sin *Scratchpad* |
+| **Combinadas (`a x b / c`)** | **57.5%** | Sensible a errores de tabla en el Paso 1 |
+| **PROMEDIO GLOBAL MATH** | **74.2%** | Sin calculadora ni *tool-calling* externo |
+
+> **Validación de `lyrion_x_q4.bin` tras cuantizar a `Q4_0`:**
+> - `Tú: hola` → `Lyrion: Hola, ¿Cómo estás?`
+> - `Tú: 23 + 48` (`temp=0.0`) → `Lyrion: Unidades: 3+8=11 (queda 1, llevo 1). Decenas: 2+4+1=7. Resultado: ...`
+
+### D. Índice Anti-Perico (10 ejecuciones idénticas, `temp=0.6`)
+| Modo | Respuestas Únicas | Diversidad (`Distinct-2`) |
+| :--- | :---: | :---: |
+| **Cuentos** (`"cuentame un cuento corto"`) | **100.0%** | **71.6%** |
+| **Chat** (`"hola, hoy tuve un día muy pesado"`) | **100.0%** | **89.4%** |
+
+---
+
+## 🤖 Modelos de IA disponibles en este repositorio
+
+### 1. **Lyrion-X (8.56M) — Modelo General** ⭐ *(Por defecto)*
+Entrenado desde cero en español (`LlamaForCausalLM`, `hidden_size=288`, `8` capas, GQA `6/2`, `n_ctx=256`, vocabulario SentencePiece de `2,048` tokens, versión **SFT V6.2** sobre **12,007 ejemplos**: 6,207 de matemáticas *Scratchpad*, 2,000 cuentos únicos de `multilingual_tinystories` y 3,800 turnos de `SpanishCasualChat` + `oasst2` + `oasst1`).
+
+- **Sketch:** `LyrionX_ESP32S3_Serial/LyrionX_ESP32S3_Serial.ino`
+- **Formato de prompt:** `Tú: {mensaje}\nLyrion:` (`BOS = 2`, `EOS = 3`)
+- **Descarga `.bin` para ESP32-S3 (`4.94 MiB`):** [`lyrion_x_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin)
+
+### 2. **Oso (~7M) — Complemento Especializado**
+Modelo Llama en español (`dim=256`, `hidden_dim=704`, `8` capas, MHA `4/4`, `seq_len=128`, vocabulario SentencePiece de `2,048` tokens) enfocado en conversación directa y cercana.
+
+- **Sketch:** `Oso_ESP32S3_Serial/Oso_ESP32S3_Serial.ino`
+- **Formato de prompt:** `Tú: {mensaje}\nOso:` (`BOS = 1`, `EOS = 2`)
+- **Descarga `.gguf` original (`4.07 MiB`):** [`oso_es_general_q4.gguf`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/oso_es_general_q4.gguf)
+- **Descarga `.bin` para ESP32-S3 (`4.05 MiB`):** [`oso_es_q4.bin`](https://github.com/kevinmm44z/llm_esp32-ai_espanol/raw/main/Oso_ESP32S3_Serial/model_data/oso_es_q4.bin)
+
+---
+
+## 📁 Estructura del repositorio
+
+```text
+├── README.md
+├── oso_es_general_q4.gguf            # Modelo Oso original (Q4_0, 4.07 MiB)
+├── convert_gguf.py                   # Conversor puro Python (Q4_0 / F16 -> OSOB .bin)
+├── inspect_gguf.py                   # Inspector de metadatos y tensores GGUF
+├── LyrionX_ESP32S3_Serial/           # ⭐ Sketch por defecto (Lyrion-X general)
+│   ├── LyrionX_ESP32S3_Serial.ino
+│   ├── oso_engine.h / oso_engine.cpp # Motor Llama Q4_0xQ8_0 + BPE + Dual-Core
+│   ├── partitions.csv                # Tabla 16 MB (partición 'model' 8 MB en 0x410000)
+│   ├── 1_SUBIR_MODELO_FLASH.bat      # Flasheo Windows con esptool (1 clic)
+│   ├── 2_ABRIR_EN_ARDUINO.bat
+│   ├── LEEME_WINDOWS.txt
+│   └── model_data/lyrion_x_q4.bin    # 4.94 MiB
+├── Oso_ESP32S3_Serial/               # Complemento especializado (Oso)
+│   └── ... (misma estructura con model_data/oso_es_q4.bin)
+└── docs/
+    ├── images/                       # Portada, fotos de placa y 9 capturas de Arduino IDE
+    └── videos/                       # Demos mudas MP4 + previews GIF
+```
+
+---
+
+## 🩺 Solución de problemas frecuentes
+
+- **Bucle de reinicios (`load partition table error!`, `exceeds flash chip size 0x400000`):** en Arduino IDE pon **Flash Size: `16MB (128Mb)`** y **Flash Mode: `DIO 80MHz`**, cierra el Monitor Serie y vuelve a subir el sketch.
+- **`[ERROR] No se detectó PSRAM suficiente`:** cambia **Herramientas → PSRAM → `OPI PSRAM`** (no `Disabled` ni `QSPI`) y vuelve a subir.
+- **`Acceso denegado` en puerto COM:** cierra la pestaña del **Monitor Serie** antes de subir el firmware o ejecutar `1_SUBIR_MODELO_FLASH.bat`.
+- **Puerto Serial mudo:** si conectas al puerto **UART**, usa **`USB CDC On Boot: Disabled`**; si conectas al **USB-OTG nativo**, usa **`Enabled`**.
+
+---
+
+## 🔧 Convertir tu propio modelo GGUF (`Q4_0` o `F16`)
+
+```bash
+python3 inspect_gguf.py tu_modelo.gguf
+python3 convert_gguf.py tu_modelo.gguf LyrionX_ESP32S3_Serial/model_data/mi_modelo_q4.bin
+```
+*(No requiere instalar `gguf` ni `numpy`; funciona con Python 3 estándar).*
