@@ -1,4 +1,3 @@
-
 <p align="center">
   <img src="docs/images/portada_esp32s3.jpg" alt="ESP32-S3 N16R8 ejecutando LLM en español 100% offline" width="100%">
 </p>
@@ -21,7 +20,7 @@
 
 > **TL;DR / Quick Summary:** Open-source **C/C++ Llama inference engine** for **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) running **Spanish-language LLMs trained from scratch** completely offline via **Arduino IDE** at **~2.5 tok/s** (`115200` baud Serial Monitor). Includes two ready-to-flash models: **Lyrion-X (8.56M, `4.94 MiB`, general chat + unique stories + Scratchpad math)** and **Oso (~7M, `4.05 MiB`, conversational Spanish)**, a pure-Python **GGUF → OSOB (`Q4_0`) converter**, and 1-click Windows flashing scripts.
 >
-> **Índice rápido:** [Hardware](#-hardware-requerido) · [Guía Arduino IDE](#-guía-paso-a-paso-en-arduino-ide) · [Videos en vivo](#-resultados-en-hardware-real-videos-sin-audio) · [Cómo se entrenaron](#-cómo-se-entrenaron-los-modelos-lyrion-x-y-oso) · [Motor C/C++](#-arquitectura-del-motor-de-inferencia-oso_engine) · [Benchmarks](#-benchmarks-oficiales) · [Modelos y descargas](#-modelos-de-ia-disponibles-en-este-repositorio) · [Solución de errores](#-solución-de-problemas-frecuentes) · [FAQ](#-preguntas-frecuentes-faq)
+> **Índice rápido:** [Hardware](#-hardware-requerido) · [Guía Arduino IDE](#-guía-paso-a-paso-en-arduino-ide) · [Videos en vivo](#-resultados-en-hardware-real-videos-sin-audio) · [Cómo se entrenaron](#-cómo-se-entrenaron-los-modelos-lyrion-x-y-oso) · [Motor C/C++](#-arquitectura-del-motor-de-inferencia-oso_engine) · [Benchmarks](#-benchmarks-oficiales) · [Modelos y descargas](#-modelos-de-ia-disponibles-en-este-repositorio) · [Roadmap](#-roadmap-próximos-modelos-especializados) · [Solución de errores](#-solución-de-problemas-frecuentes) · [FAQ](#-preguntas-frecuentes-faq)
 
 ---
 
@@ -159,11 +158,11 @@ Oso: El color azul es como el cielo despejado y el agua del mar.
 
 ## 🧠 Cómo se entrenaron los modelos (Lyrion-X y Oso)
 
-Ambos modelos fueron diseñados específicamente para operar bajo el límite estricto de **8 MB de PSRAM**, usando **vocabulario compacto de 2,048 tokens** (SentencePiece BPE en español). Un vocabulario pequeño es clave en TinyML: reduce drásticamente el tamaño de la matriz de *embeddings* (`vocab_size × hidden_size`), dejando la mayor parte de los parámetros disponibles para las capas Transformer reales.
+Ambos modelos fueron diseñados específicamente para operar bajo el límite estricto de **8 MB de PSRAM**, usando un **vocabulario compacto de 2,048 tokens** (SentencePiece BPE en español). Un vocabulario pequeño es clave en TinyML: reduce drásticamente el tamaño de la matriz de *embeddings* (`vocab_size × hidden_size`), dejando la mayor parte de los parámetros disponibles para las capas Transformer reales.
 
 ### 1. Entrenamiento de Lyrion-X (8.56M) — De cero a SFT V6.2
 
-**Lyrion-X** se construyó en PyTorch (`transformers` + `LlamaForCausalLM`) sobre Google Colab siguiendo un proceso iterativo en dos fases:
+**Lyrion-X** se construyó en PyTorch (`transformers` + `LlamaForCausalLM`) siguiendo un proceso iterativo en dos fases:
 
 #### Fase A: Pre-entrenamiento Base (desde cero)
 - **Tokenizador:** SentencePiece BPE entrenado desde cero en español (`2,048` tokens, `BOS=2`, `EOS=3`, `PAD=0`) con soporte completo de tildes, `ñ` y signos `¿¡`.
@@ -254,6 +253,19 @@ El motor está escrito en **C/C++ puro** (`oso_engine.h` / `oso_engine.cpp`) par
 
 ---
 
+## 🗺️ Roadmap: Próximos Modelos Especializados
+
+Al dedicar el 100% de los **8.56M de parámetros** (`~4.94 MiB` en `Q4_0`) a una sola tarea en lugar de repartirlos entre múltiples habilidades, el rendimiento en el ESP32-S3 escala drásticamente. Además de **Lyrion-X** (general) y **Oso** (conversacional), están en desarrollo dos modelos especializados:
+
+1. **`Lyrion-Math` (Especialista en Matemáticas Scratchpad para Calculadora Offline — En desarrollo):**
+   - 100% enfocado en razonamiento matemático paso a paso (tablas `0–12`, sumas y restas de 2 y 3 dígitos con acarreo/préstamo, operaciones combinadas y álgebra lineal básica).
+   - Diseñado para correr en hardware embebido y calculadoras inteligentes con ESP32-S3, con el objetivo de superar el **95%+ de precisión global** en red neuronal pura sin calculadora externa.
+2. **`Lyrion-Control` (Control IoT: Español natural → Comandos JSON — En planeación):**
+   - Traductor *offline* de instrucciones en español natural a salidas JSON estructuradas para controlar GPIOs, relés, sensores o servos directamente desde el ESP32-S3 sin Wi-Fi ni asistentes en la nube.
+   - Ejemplo: `"prende la luz de la sala 5 minutos"` → `{"cmd": "gpio", "target": "sala", "state": 1, "min": 5}`.
+
+---
+
 ## 📁 Estructura del repositorio
 
 ```text
@@ -327,8 +339,3 @@ Sí. Si tu modelo es arquitectura Llama cuantizado en `Q4_0` o `F16` con normas 
 ## ⭐ Citar / Apoyar el proyecto
 
 Si este proyecto te ayudó a ejecutar **Edge AI / TinyML / LLMs en español en ESP32-S3**, deja una estrella en el repositorio: **https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish**.
-
-*Desarrollado por **Kevin Márquez Meléndez** bajo licencia Apache 2.0.*
-```
-
-Recuerda únicamente reemplazar las dos apariciones de `TU_USUARIO/Lyrion-X-8.5M-ES-GGUF` por tu URL real de Hugging Face en cuanto subas los `.gguf`.
