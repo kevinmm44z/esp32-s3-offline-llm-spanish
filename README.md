@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/Engine-Q4__0%20%C3%97%20Q8__0%20Dual--Core-blue?style=for-the-badge" alt="Q4_0 x Q8_0 Dual-Core">
   <img src="https://img.shields.io/badge/Language-Espa%C3%B1ol%20%2F%20Spanish-green?style=for-the-badge" alt="Spanish LLM">
   <img src="https://img.shields.io/badge/Offline-100%25-black?style=for-the-badge" alt="100% Offline">
+  <a href="https://huggingface.co/spaces/lyrionx/Lyrion-ESP32-Demo"><img src="https://img.shields.io/badge/Probar%20Demo%20Online-Hugging%20Face%20Spaces-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Probar Demo Online"></a>
   <a href="https://huggingface.co/lyrionx/Lyrion-ESP32-ES-GGUF"><img src="https://img.shields.io/badge/Hugging%20Face-Familia%20Lyrion-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" alt="Hugging Face Lyrion Family"></a>
   <a href="https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish"><img src="https://img.shields.io/badge/GitHub-Codigo%20y%20Firmware-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Codigo y Firmware"></a>
   <img src="https://img.shields.io/badge/License-Apache%202.0-lightgrey?style=for-the-badge" alt="Apache 2.0">
@@ -22,6 +23,8 @@
 > **Resumen:** Motor de inferencia **Llama en C/C++** para **ESP32-S3 N16R8** (16 MB Flash, 8 MB OPI PSRAM) que ejecuta la **familia Lyrion** de nano-LLMs entrenados desde cero en español, 100% offline desde **Arduino IDE** a **~2.5 tok/s** (Monitor Serie a `115200` baudios). Incluye dos modelos listos para grabar en Flash:
 > - **Lyrion-X (8.56M, `4.94 MiB`):** modelo general para chat, narrativa corta y matemáticas paso a paso con Scratchpad.
 > - **Lyrion-OSOB (7M, `4.05 MiB`):** modelo ligero enfocado en conversación directa en español.
+>
+> **Probar Demo Online:** [https://huggingface.co/spaces/lyrionx/Lyrion-ESP32-Demo](https://huggingface.co/spaces/lyrionx/Lyrion-ESP32-Demo) (chat en vivo con Lyrion-X y Lyrion-OSOB en CPU).
 >
 > **Modelos en Hugging Face:** [lyrionx/Lyrion-ESP32-ES-GGUF](https://huggingface.co/lyrionx/Lyrion-ESP32-ES-GGUF) (archivos GGUF para PC/Android y `.bin` OSOB para ESP32-S3).
 >
