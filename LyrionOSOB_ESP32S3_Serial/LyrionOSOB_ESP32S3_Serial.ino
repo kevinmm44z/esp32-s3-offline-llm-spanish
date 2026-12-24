@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include <esp_partition.h>
 #include <esp_heap_caps.h>
+#include <esp_random.h>
 #include "osob.h"
 
 // Parámetros de generación por defecto
@@ -191,6 +192,10 @@ void setup() {
         return;
     }
 
+    // Semilla aleatoria real por hardware para evitar respuestas idénticas tras cada reinicio
+    uint64_t seed = ((uint64_t)esp_random() << 32) ^ (uint64_t)esp_random() ^ (uint64_t)micros();
+    g_model.rng_state = (seed != 0) ? seed : 123456789ULL;
+
     // Destello verde breve indicando que el modelo cargó bien
     set_rgb_led(0, 40, 0);
     delay(250);
@@ -234,7 +239,7 @@ void loop() {
     params.max_tokens     = g_max_tokens;
     params.temperature    = g_temperature;
     params.top_p          = g_top_p;
-    params.repeat_penalty = g_repeat_penalty;
+    params.repeat_penalty = (g_temperature > 0.0f) ? g_repeat_penalty : 1.0f;
     params.stop_str1      = "Tú:";
     params.stop_str2      = "\n";
 
