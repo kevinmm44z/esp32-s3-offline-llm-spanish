@@ -13,18 +13,19 @@
  *   - Partition Scheme: Default 4MB with spiffs (usa partitions.csv local automáticamente)
  *
  * Monitor Serie: 115200 baudios, "Ambos NL & CR" o "Nueva línea"
- * Comandos: /temp 0.0 (recomendado para matemáticas Scratchpad) | /temp 0.45 (chat) | /info
+ * Comandos: /temp 0.0 (matemáticas Scratchpad) | /temp 0.6 (chat y cuentos) | /rep <valor> | /info
  */
 
 #include <Arduino.h>
 #include <esp_partition.h>
 #include <esp_heap_caps.h>
+#include <esp_random.h>
 #include "lyrion.h"
 
-// Parámetros de generación por defecto
+// Parámetros de generación por defecto (alineados al benchmark Anti-Perico de Lyrion-X)
 static int   g_max_tokens     = 96;
-static float g_temperature    = 0.45f;
-static float g_top_p          = 0.9f;
+static float g_temperature    = 0.60f;
+static float g_top_p          = 0.90f;
 static float g_repeat_penalty = 1.15f;
 
 static OsoModel    g_model;
@@ -166,6 +167,14 @@ static void handle_command(const String& cmd) {
         } else {
             Serial.println("[Config] Valor inválido. Usa /temp <0.0 - 2.0>");
         }
+    } else if (cmd.startsWith("/rep ")) {
+        float val = cmd.substring(5).toFloat();
+        if (val >= 1.0f && val <= 2.0f) {
+            g_repeat_penalty = val;
+            Serial.printf("[Config] repeat_penalty actualizado a %.2f\n", g_repeat_penalty);
+        } else {
+            Serial.println("[Config] Valor inválido. Usa /rep <1.0 - 2.0>");
+        }
     } else if (cmd == "/info") {
         Serial.println("--- INFO DEL SISTEMA ---");
         print_memory_info();
@@ -180,7 +189,7 @@ static void handle_command(const String& cmd) {
         }
         Serial.println("------------------------");
     } else {
-        Serial.println("[Comandos] /temp <valor>  |  /info");
+        Serial.println("[Comandos] /temp <valor>  |  /rep <valor>  |  /info");
     }
 }
 
@@ -202,13 +211,17 @@ void setup() {
         return;
     }
 
+    // Semilla aleatoria real por hardware para evitar respuestas idénticas tras cada reinicio
+    uint64_t seed = ((uint64_t)esp_random() << 32) ^ (uint64_t)esp_random() ^ (uint64_t)micros();
+    g_model.rng_state = (seed != 0) ? seed : 123456789ULL;
+
     // Destello verde breve indicando que el modelo cargó bien
     set_rgb_led(0, 40, 0);
     delay(250);
     set_rgb_led(0, 0, 0);
 
     Serial.println();
-    Serial.println("Tip: usa /temp 0.0 para matemáticas (Scratchpad) y /temp 0.45 para chat.");
+    Serial.println("Tip: usa /temp 0.0 para matemáticas (Scratchpad) y /temp 0.6 para chat y cuentos.");
     Serial.println("Escribe tu pregunta y presiona Enter:");
 }
 
@@ -246,7 +259,8 @@ void loop() {
     params.max_tokens     = g_max_tokens;
     params.temperature    = g_temperature;
     params.top_p          = g_top_p;
-    params.repeat_penalty = g_repeat_penalty;
+    // En /temp 0.0 (matemáticas) desactivamos repeat_penalty para no penalizar dígitos repetidos
+    params.repeat_penalty = (g_temperature > 0.0f) ? g_repeat_penalty : 1.0f;
     params.stop_str1      = "Tú:";
     params.stop_str2      = "\n";
 
