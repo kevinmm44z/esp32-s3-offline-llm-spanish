@@ -764,14 +764,20 @@ int oso_sample(OsoModel* m, float* logits, const int* history, int history_len,
                float temperature, float top_p, float repeat_penalty) {
     const int V = (int)m->cfg.vocab_size;
 
-    // 1. Apply repeat penalty to tokens in history
-    if (repeat_penalty != 1.0f && history && history_len > 0) {
-        for (int i = 0; i < history_len; i++) {
+    // 1. Apply repeat penalty ONCE per unique token in recent history (standard llama.cpp style)
+    if (repeat_penalty > 1.0f && history && history_len > 0) {
+        const int window = 64;
+        const int start = (history_len > window) ? (history_len - window) : 0;
+        for (int i = start; i < history_len; i++) {
             int tid = history[i];
-            if (tid >= 0 && tid < V) {
-                if (logits[tid] > 0.0f) logits[tid] /= repeat_penalty;
-                else logits[tid] *= repeat_penalty;
+            if (tid < 0 || tid >= V) continue;
+            bool seen = false;
+            for (int j = start; j < i; j++) {
+                if (history[j] == tid) { seen = true; break; }
             }
+            if (seen) continue;
+            if (logits[tid] > 0.0f) logits[tid] /= repeat_penalty;
+            else logits[tid] *= repeat_penalty;
         }
     }
 
