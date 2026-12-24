@@ -45,13 +45,14 @@ static void set_rgb_led(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 static void detect_assistant_tag() {
-    g_assistant_tag = "Oso:";
+    g_assistant_tag = "Lyrion:";
     for (uint32_t i = 0; i < g_model.cfg.vocab_size; i++) {
         if (g_model.vocab[i].type == 4 && strcmp(g_model.vocab[i].text, "Lyrion:") == 0) {
             g_assistant_tag = "Lyrion:";
             return;
         }
     }
+    Serial.println("[AVISO] No se encontró el token 'Lyrion:'; usando 'Lyrion:' por defecto.");
 }
 
 static void print_memory_info() {
