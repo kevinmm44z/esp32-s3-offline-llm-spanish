@@ -901,7 +901,7 @@ int oso_generate(OsoModel* m, const char* prompt, const OsoGenParams* params,
             if (plen > 0) {
                 const char* emit_src = piece;
                 size_t emit_len = (size_t)plen;
-                // Trim single leading space on very first generated token after "Oso:"
+                // Trim single leading space on very first generated token after "Lyrion:" / "Oso:"
                 if (first_piece && emit_src[0] == ' ') {
                     emit_src++;
                     emit_len--;
