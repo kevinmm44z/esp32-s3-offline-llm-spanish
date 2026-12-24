@@ -14,7 +14,7 @@
 #include <Arduino.h>
 #include <esp_partition.h>
 #include <esp_heap_caps.h>
-#include "oso_engine.h"
+#include "osob.h"
 
 // Parámetros de generación por defecto
 static int   g_max_tokens     = 96;
